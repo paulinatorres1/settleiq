@@ -79,8 +79,19 @@ SettleIQ is an independent educational prototype and is not affiliated with or e
 6. Create a simulated tokenized securities reconciliation module.
 7. Deploy the application using Render.
 
+
 ## How to use it
 
-1. Open this folder in a terminal.
-2. `uv sync`
-3. `uv run marimo run app.py`, with the path to your notebook in place of `<your-notebook>.py`, angle brackets included.
+[Open SettleIQ](https://settleiq-esxa.onrender.com)
+
+SettleIQ helps financial operations and risk analysts explore
+historical securities settlement failures and estimated financial
+exposure using real SEC data.
+
+### Run locally
+
+1. Open the repository folder in a terminal.
+2. Run `uv sync`.
+3. Run `uv run python db/build.py`.
+4. Run `uv run marimo run app.py`.
+
