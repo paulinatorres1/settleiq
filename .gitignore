@@ -239,3 +239,5 @@ __marimo__/
 # The pattern also covers the .wal file DuckDB writes beside it.
 *.duckdb*
 data/
+!db/data/
+!db/data/**

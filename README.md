@@ -83,4 +83,4 @@ SettleIQ is an independent educational prototype and is not affiliated with or e
 
 1. Open this folder in a terminal.
 2. `uv sync`
-3. `uv run marimo run <your-notebook>.py`, with the path to your notebook in place of `<your-notebook>.py`, angle brackets included.
+3. `uv run marimo run app.py`, with the path to your notebook in place of `<your-notebook>.py`, angle brackets included.

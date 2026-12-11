@@ -14,8 +14,8 @@ headers = {
     "Accept-Encoding": "gzip, deflate"
 }
 
-download_folder = "data/sec_downloads"
-os.makedirs(download_folder, exist_ok=True)
+download_folder = "db/data/sec_downloads"
+os.makedirs("data", exist_ok=True)
 
 files_to_download = []
 
