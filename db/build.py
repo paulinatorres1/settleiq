@@ -226,3 +226,123 @@ print("Total records:", records)
 print("Total securities:", total_securities)
 print("Date range:", first_date, "to", last_date)
 print("Database: data/settleiq.duckdb")
+
+
+# 10. Simulate digital securities transactions
+
+import random
+
+rng = random.Random(42)
+
+# Fictional securities and reference prices
+digital_assets = {
+    "ADR-A": 125.00,
+    "ADR-B": 85.00,
+    "ADR-C": 210.00,
+    "ADR-D": 65.00
+}
+
+# Fictional financial institution accounts
+accounts = [
+    "Institution A",
+    "Institution B",
+    "Institution C",
+    "Institution D",
+    "Institution E"
+]
+
+traditional_records = []
+digital_records = []
+
+# Select transactions that will contain exceptions
+exception_ids = rng.sample(range(1, 101), 25)
+
+missing_ids = exception_ids[:10]
+ownership_ids = exception_ids[10:18]
+quantity_ids = exception_ids[18:25]
+
+# Generate 100 expected securities transfers
+for i in range(1, 101):
+
+    transaction_id = f"TX-{i:03d}"
+
+    asset = rng.choice(list(digital_assets.keys()))
+    owner = rng.choice(accounts)
+    quantity = rng.randint(100, 5000)
+
+    traditional_records.append({
+        "transaction_id": transaction_id,
+        "asset": asset,
+        "expected_owner": owner,
+        "expected_quantity": quantity,
+        "reference_price": digital_assets[asset]
+    })
+
+    # Simulate missing digital transactions
+    if i in missing_ids:
+        continue
+
+    recorded_owner = owner
+    recorded_quantity = quantity
+
+    # Simulate ownership discrepancies
+    if i in ownership_ids:
+
+        other_accounts = [
+            account for account in accounts
+            if account != owner
+        ]
+
+        recorded_owner = rng.choice(other_accounts)
+
+    # Simulate quantity discrepancies
+    if i in quantity_ids:
+        recorded_quantity = quantity - rng.randint(1, 50)
+
+    digital_records.append({
+        "transaction_id": transaction_id,
+        "asset": asset,
+        "recorded_owner": recorded_owner,
+        "recorded_quantity": recorded_quantity
+    })
+
+
+# Generate three unexpected digital records
+for i in range(101, 104):
+
+    digital_records.append({
+        "transaction_id": f"TX-{i:03d}",
+        "asset": rng.choice(list(digital_assets.keys())),
+        "recorded_owner": rng.choice(accounts),
+        "recorded_quantity": rng.randint(100, 5000)
+    })
+
+
+# Convert simulated records into DataFrames
+traditional_df = pd.DataFrame(traditional_records)
+digital_df = pd.DataFrame(digital_records)
+
+
+# 11. Save simulated records in DuckDB
+
+with duckdb.connect("data/settleiq.duckdb") as con:
+
+    con.register("traditional_df", traditional_df)
+    con.register("digital_df", digital_df)
+
+    con.execute("""
+        CREATE OR REPLACE TABLE simulated_traditional_register AS
+        SELECT * FROM traditional_df
+    """)
+
+    con.execute("""
+        CREATE OR REPLACE TABLE simulated_digital_ledger AS
+        SELECT * FROM digital_df
+    """)
+
+
+print("\nDigital Asset Reconciliation Lab created!")
+print("Traditional records:", len(traditional_df))
+print("Digital records:", len(digital_df))
+print("Data type: SIMULATED")
+
