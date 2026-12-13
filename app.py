@@ -1,1621 +1,818 @@
+from dotenv import load_dotenv
 import marimo
 
 __generated_with = "0.25.1"
 app = marimo.App(width="full")
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _():
     import marimo as mo
-
-    return (mo,)
-
-
-@app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
-    SettleIQ – AI-Powered Securities Settlement Analytics
-    """)
-    return
-
-
-@app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
-    How can financial operations and risk analysts identify securities settlement inefficiencies, monitor failed-to-deliver securities, and understand their associated financial exposure using real SEC data?
-    """)
-    return
-
-
-@app.cell
-def _():
-
     import duckdb
-
-    # Connect to our SEC database
-    con = duckdb.connect(
-        "data/settleiq.duckdb",
-        read_only=True
-    )
-
-    # Show the available tables
-    tables = con.execute("SHOW TABLES").df()
-
-    con.close()
-
-    tables
-    return (duckdb,)
-
-
-@app.cell
-def _(duckdb):
-
-    # Connect to the database
-    con_schema = duckdb.connect(
-        "data/settleiq.duckdb",
-        read_only=True
-    )
-
-    # Inspect the columns in each table
-    print("SECURITIES")
-    print(con_schema.execute(
-        "DESCRIBE securities"
-    ).df().to_string(index=False))
-
-    print("\nSETTLEMENT FAILURES")
-    print(con_schema.execute(
-        "DESCRIBE settlement_failures"
-    ).df().to_string(index=False))
-
-    print("\nSETTLEMENT FAILURES DETAIL")
-    print(con_schema.execute(
-        "DESCRIBE settlement_failures_detail"
-    ).df().to_string(index=False))
-
-    con_schema.close()
-    return
-
-
-@app.cell
-def _(duckdb):
-
-    # Connect to the database
-    con_analysis = duckdb.connect(
-        "data/settleiq.duckdb",
-        read_only=True
-    )
-
-    # 1. Overall dataset statistics
-    overview = con_analysis.execute("""
-        SELECT
-            COUNT(*) AS total_records,
-            COUNT(DISTINCT security_id) AS total_securities,
-            MIN(settlement_date) AS first_date,
-            MAX(settlement_date) AS last_date,
-            SUM(quantity_fails) AS total_quantity_failed,
-            SUM(estimated_exposure) AS total_exposure
-        FROM settlement_failures_detail
-    """).df()
-
-    # 2. Top 10 securities by financial exposure
-    top_securities = con_analysis.execute("""
-        SELECT
-            security_id,
-            symbol,
-            description,
-            COUNT(*) AS failure_records,
-            SUM(quantity_fails) AS total_quantity_failed,
-            SUM(estimated_exposure) AS total_exposure
-        FROM settlement_failures_detail
-        GROUP BY security_id, symbol, description
-        ORDER BY total_exposure DESC
-        LIMIT 10
-    """).df()
-
-    con_analysis.close()
-
-    # Display results
-    print("DATASET OVERVIEW")
-    print(overview.to_string(index=False))
-
-    print("\nTOP 10 SECURITIES BY FINANCIAL EXPOSURE")
-    print(top_securities.to_string(index=False))
-    return (top_securities,)
-
-
-@app.cell
-def _(duckdb):
-
-    # Connect to the database
-    daily_con = duckdb.connect(
-        "data/settleiq.duckdb",
-        read_only=True
-    )
-
-    # Calculate daily settlement failure statistics
-    daily_trend = daily_con.execute("""
-        SELECT
-            CAST(settlement_date AS DATE) AS date,
-            COUNT(*) AS failure_records,
-            SUM(quantity_fails) AS failed_quantity,
-            SUM(estimated_exposure) AS daily_exposure
-        FROM settlement_failures_detail
-        GROUP BY CAST(settlement_date AS DATE)
-        ORDER BY date
-    """).df()
-
-    daily_con.close()
-
-    # Display results
-    daily_trend
-    return (daily_trend,)
-
-
-@app.cell
-def _(daily_trend):
-
     import altair as alt
-
-    # Prepare the data for visualization
-    daily_chart_data = daily_trend.copy()
-
-    # Convert exposure into billions
-    daily_chart_data["exposure_billions"] = (
-        daily_chart_data["daily_exposure"] / 1_000_000_000
-    )
-
-    # Create the chart
-    daily_exposure_chart = (
-        alt.Chart(daily_chart_data)
-        .mark_line(point=True)
-        .encode(
-            x=alt.X(
-                "date:T",
-                title="Settlement Date",
-                axis=alt.Axis(format="%b %d")
-            ),
-            y=alt.Y(
-                "exposure_billions:Q",
-                title="Estimated Exposure ($ Billions)"
-            ),
-            tooltip=[
-                alt.Tooltip("date:T", title="Date"),
-                alt.Tooltip(
-                    "exposure_billions:Q",
-                    title="Exposure ($B)",
-                    format=".2f"
-                ),
-                alt.Tooltip(
-                    "failure_records:Q",
-                    title="Failure Records",
-                    format=","
-                )
-            ]
-        )
-        .properties(
-            title="Daily Settlement Failure Exposure",
-            height=350
-        )
-        .interactive()
-    )
-
-    daily_exposure_chart
-    return (alt,)
-
-
-@app.cell
-def _(alt, top_securities):
-
-    # Prepare the top 10 securities data
-    top_security_chart_data = top_securities.copy()
-
-    # Convert exposure into billions
-    top_security_chart_data["exposure_billions"] = (
-        top_security_chart_data["total_exposure"] / 1_000_000_000
-    )
-
-    # Create a horizontal bar chart
-    top_security_chart = (
-        alt.Chart(top_security_chart_data)
-        .mark_bar()
-        .encode(
-            x=alt.X(
-                "exposure_billions:Q",
-                title="Estimated Exposure ($ Billions)"
-            ),
-            y=alt.Y(
-                "symbol:N",
-                sort="-x",
-                title="Security"
-            ),
-            tooltip=[
-                "symbol",
-                "description",
-                "failure_records",
-                alt.Tooltip(
-                    "exposure_billions:Q",
-                    title="Exposure ($B)",
-                    format=".2f"
-                )
-            ]
-        )
-        .properties(
-            title="Top 10 Securities by Financial Exposure",
-            width=650,
-            height=350
-        )
-        .interactive()
-    )
-
-    top_security_chart
-    return
-
-
-@app.cell
-def _(mo):
-
-    ticker_search = mo.ui.text(
-        value="QQQ",
-        label="Enter a security ticker",
-        placeholder="e.g. AAPL, SPY, NVDA"
-    )
-
-    mo.vstack([
-        mo.md("## Security Risk Explorer"),
-        mo.md("Investigate historical settlement failures for a selected security."),
-        ticker_search
-    ])
-    return (ticker_search,)
-
-
-@app.cell
-def _(duckdb, ticker_search):
-
-    # Connect to the database
-    with duckdb.connect(
-        "data/settleiq.duckdb",
-        read_only=True
-    ) as explorer_con:
-
-        security_history = explorer_con.execute("""
-            SELECT
-                CAST(f.settlement_date AS DATE) AS date,
-                s.symbol,
-                SUM(f.quantity_fails) AS failed_quantity,
-                SUM(f.estimated_exposure) AS exposure
-            FROM settlement_failures f
-            JOIN securities s
-                ON f.security_id = s.security_id
-            WHERE s.symbol = ?
-            GROUP BY date, s.symbol
-            ORDER BY date
-        """, [ticker_search.value.strip().upper()]).df()
-
-    return (security_history,)
-
-
-@app.cell
-def _(mo, security_history, ticker_search):
-
-    # Prepare the selected security's historical data
-    risk_history = security_history.dropna(
-        subset=["exposure"]
-    ).sort_values("date").copy()
-
-    if risk_history.empty:
-
-        risk_panel = mo.md(
-            "No priced settlement failure records found for this ticker."
-        )
-
-    else:
-
-        # Most recent reported exposure with a price
-        risk_latest = risk_history.iloc[-1]
-        risk_exposure = risk_latest["exposure"]
-
-        # Historical baseline: previous 20 reported days
-        risk_previous = risk_history.iloc[:-1].tail(20)
-        risk_baseline = risk_previous["exposure"].median()
-
-        # Compare latest exposure with historical exposure
-        if len(risk_previous) >= 5 and risk_baseline > 0:
-
-            risk_multiple = risk_exposure / risk_baseline
-
-            if risk_multiple >= 2:
-                risk_level = "🔴 High Priority"
-
-            elif risk_multiple >= 1.25:
-                risk_level = "🟠 Elevated"
-
-            else:
-                risk_level = "🟢 Normal Range"
-
-            risk_change = (risk_multiple - 1) * 100
-
-            risk_message = (
-                f"Latest reported exposure is "
-                f"{risk_multiple:.2f} times its historical baseline."
-            )
-
-            risk_baseline_text = f"${risk_baseline:,.0f}"
-            risk_multiple_text = f"{risk_multiple:.2f}x"
-            risk_change_text = f"{risk_change:+.1f}%"
-
-        else:
-
-            risk_level = "Insufficient historical data"
-            risk_message = "A reliable comparison cannot be calculated."
-            risk_baseline_text = "N/A"
-            risk_multiple_text = "N/A"
-            risk_change_text = "N/A"
-
-        # Display financial indicators
-        risk_panel = mo.vstack([
-            mo.md(f"## {ticker_search.value.upper()} | Risk Intelligence"),
-
-            mo.md(f"### {risk_level}"),
-
-            mo.hstack([
-                mo.md(
-                    f"**Latest reported exposure**\n\n"
-                    f"## ${risk_exposure:,.0f}"
-                ),
-                mo.md(
-                    f"**Historical median**\n\n"
-                    f"## {risk_baseline_text}"
-                )
-            ]),
-
-            mo.hstack([
-                mo.md(
-                    f"**Exposure multiplier**\n\n"
-                    f"## {risk_multiple_text}"
-                ),
-                mo.md(
-                    f"**Change from baseline**\n\n"
-                    f"## {risk_change_text}"
-                )
-            ]),
-
-            mo.md(
-                f"**Latest priced reporting date:** "
-                f"{risk_latest['date'].strftime('%B %d, %Y')}"
-            ),
-
-            mo.md(f"**Analyst insight:** {risk_message}")
-        ])
-
-    risk_panel
-    return (risk_history,)
-
-
-@app.cell
-def _(alt, mo, risk_history):
-
-    # Prepare exposure data in millions of dollars
-    risk_chart_data = risk_history.copy()
-
-    risk_chart_data["exposure_millions"] = (
-        risk_chart_data["exposure"] / 1_000_000
-    )
-
-    # Create historical exposure chart
-    security_risk_chart = (
-        alt.Chart(risk_chart_data)
-        .mark_line(color="#2563EB", point=True)
-        .encode(
-            x=alt.X(
-                "date:T",
-                title="Settlement Date"
-            ),
-            y=alt.Y(
-                "exposure_millions:Q",
-                title="Estimated Exposure ($M)"
-            ),
-            tooltip=[
-                alt.Tooltip("date:T", title="Date"),
-                alt.Tooltip("symbol:N", title="Security"),
-                alt.Tooltip(
-                    "failed_quantity:Q",
-                    title="Outstanding Failed Quantity",
-                    format=",.0f"
-                ),
-                alt.Tooltip(
-                    "exposure_millions:Q",
-                    title="Exposure ($M)",
-                    format=",.2f"
-                )
-            ]
-        )
-        .properties(
-            title="Historical Settlement Exposure",
-            width="container",
-            height=350
-        )
-        .interactive()
-    )
-
-    if risk_chart_data.empty:
-        mo.md("No historical exposure available.")
-    else:
-        security_risk_chart
-    return
-
-
-@app.cell
-def _(mo):
-
-    scanner_minimum = mo.ui.slider(
-        start=0,
-        stop=100,
-        step=5,
-        value=5,
-        label="Minimum estimated exposure ($ millions)",
-        show_value=True
-    )
-
-    mo.vstack([
-        mo.md("## Market Risk Scanner"),
-        mo.md(
-            "Identify securities with unusually elevated "
-            "settlement failure exposure that may warrant investigation."
-        ),
-        scanner_minimum
-    ])
-    return (scanner_minimum,)
-
-
-@app.cell
-def _(duckdb, mo, scanner_minimum):
-
-    with duckdb.connect(
-        "data/settleiq.duckdb",
-        read_only=True
-    ) as scanner_con:
-
-        scanner_results = scanner_con.execute("""
-            WITH latest_date AS (
-                SELECT MAX(settlement_date) AS as_of
-                FROM settlement_failures
-            ),
-
-            daily AS (
-                SELECT
-                    security_id,
-                    settlement_date,
-                    SUM(estimated_exposure) AS exposure
-                FROM settlement_failures
-                WHERE settlement_date >= (
-                    SELECT as_of - INTERVAL '90 days'
-                    FROM latest_date
-                )
-                AND estimated_exposure IS NOT NULL
-                GROUP BY security_id, settlement_date
-            ),
-
-            ranked AS (
-                SELECT
-                    *,
-                    ROW_NUMBER() OVER (
-                        PARTITION BY security_id
-                        ORDER BY settlement_date DESC
-                    ) AS day_rank
-                FROM daily
-            ),
-
-            metrics AS (
-                SELECT
-                    security_id,
-
-                    MAX(settlement_date) AS latest_reported_date,
-
-                    MAX(exposure) FILTER (
-                        WHERE day_rank = 1
-                    ) AS latest_exposure,
-
-                    MEDIAN(exposure) FILTER (
-                        WHERE day_rank BETWEEN 2 AND 21
-                    ) AS historical_median,
-
-                    COUNT(*) FILTER (
-                        WHERE day_rank BETWEEN 2 AND 21
-                    ) AS historical_days
-
-                FROM ranked
-                GROUP BY security_id
-            ),
-
-            scored AS (
-                SELECT
-                    *,
-                    latest_exposure /
-                        NULLIF(historical_median, 0)
-                        AS exposure_multiple
-                FROM metrics
-                WHERE historical_days >= 5
-                AND historical_median > 0
-            )
-
-            SELECT
-                s.symbol,
-                s.description,
-                r.security_id,
-                r.latest_reported_date,
-                ROUND(r.latest_exposure, 2) AS latest_exposure,
-                ROUND(r.historical_median, 2) AS historical_median,
-                ROUND(r.exposure_multiple, 2) AS exposure_multiple,
-                r.historical_days,
-
-                CASE
-                    WHEN r.exposure_multiple >= 2
-                        THEN 'High'
-                    ELSE 'Elevated'
-                END AS priority
-
-            FROM scored r
-            JOIN securities s
-                ON r.security_id = s.security_id
-
-            WHERE r.latest_reported_date = (
-                SELECT as_of FROM latest_date
-            )
-            AND r.latest_exposure >= ?
-            AND r.exposure_multiple >= 1.25
-
-            ORDER BY r.latest_exposure DESC
-            LIMIT 20
-
-        """, [scanner_minimum.value * 1_000_000]).df()
-
-    mo.ui.table(scanner_results)
-    return
-
-
-@app.cell
-def _(mo):
-
-    ai_form = mo.md("""
-    ## AI Risk Analyst
-
-    Ask a question about a security's historical
-    settlement failures and estimated financial exposure.
-
-    **Security ticker**
-
-    {ticker}
-
-    **Your question**
-
-    {question}
-    """).batch(
-        ticker=mo.ui.text(value="SOXL"),
-
-        question=mo.ui.text_area(
-            value="Why should this security be investigated?",
-            full_width=True
-        )
-    ).form(
-        submit_button_label="Generate Intelligence Report"
-    )
-
-    ai_form
-    return (ai_form,)
-
-
-@app.cell
-def _(ai_form, duckdb, mo):
-
+    import pandas as pd
+    import numpy as np
     import os
     import requests
     from dotenv import load_dotenv
-
-    load_dotenv()
-
-    # Wait until the analyst submits a question
-    mo.stop(
-        ai_form.value is None,
-        mo.md("Submit a question to generate an intelligence report.")
-    )
-
-    ai_ticker = ai_form.value["ticker"].strip().upper()
-    ai_question = ai_form.value["question"].strip()
-
-    mo.stop(
-        not ai_ticker or not ai_question,
-        mo.md("Enter a ticker and a question.")
-    )
-
-    # Retrieve historical data for the selected security
-    with duckdb.connect(
-        "data/settleiq.duckdb",
-        read_only=True
-    ) as ai_con:
-
-        ai_data = ai_con.execute("""
-            SELECT
-                CAST(f.settlement_date AS DATE) AS date,
-                SUM(f.quantity_fails) AS failed_quantity,
-                SUM(f.estimated_exposure) AS exposure
-            FROM settlement_failures f
-            JOIN securities s
-                ON f.security_id = s.security_id
-            WHERE s.symbol = ?
-            AND f.estimated_exposure IS NOT NULL
-            GROUP BY date
-            ORDER BY date DESC
-            LIMIT 21
-        """, [ai_ticker]).df()
-
-    mo.stop(
-        ai_data.empty,
-        mo.md("No priced SEC records found for this ticker.")
-    )
-
-    # Calculate financial indicators
-    ai_latest = ai_data.iloc[0]["exposure"]
-
-    ai_baseline = ai_data.iloc[1:]["exposure"].median()
-
-    ai_multiple = (
-        round(ai_latest / ai_baseline, 2)
-        if len(ai_data) >= 6 and ai_baseline > 0
-        else "Insufficient historical data"
-    )
-
-    # Prepare the information for the AI model
-    ai_context = f"""
-    Security: {ai_ticker}
-    Latest priced reporting date: {ai_data.iloc[0]['date']}
-    Latest estimated exposure: ${ai_latest:,.2f}
-    Median of previous reported days: ${ai_baseline:,.2f}
-    Exposure multiplier: {ai_multiple}
-
-    Recent SEC observations:
-    {ai_data.to_string(index=False)}
-
-    Analyst question:
-    {ai_question}
-    """
-
-    ai_key = os.getenv("OPENROUTER_API_KEY")
-
-    mo.stop(
-        not ai_key,
-        mo.md("OpenRouter API key is not configured.")
-    )
-
-    # Send the financial information to OpenRouter
-    try:
-        ai_response = requests.post(
-            "https://openrouter.ai/api/v1/chat/completions",
-            headers={
-                "Authorization": f"Bearer {ai_key}",
-                "Content-Type": "application/json"
-            },
-            json={
-                "model": "deepseek/deepseek-v4.1-flash-1017",
-                "messages": [
-                    {
-                        "role": "system",
-                        "content": """
-    You are a securities settlement operations analyst.
-
-    Analyze only the supplied SEC data.
-
-    Structure your response into:
-    1. Executive Summary
-    2. Key Risk Indicators
-    3. Recommended Investigation
-    4. Data Limitations
-
-    Be concise and professional.
-    Do not invent financial information or claim to know
-    the cause of a settlement failure.
-    Outstanding FTD exposure is not an actual financial loss.
-    Do not provide investment recommendations.
-    """
-                    },
-                    {
-                        "role": "user",
-                        "content": ai_context
-                    }
-                ],
-                "temperature": 0.2,
-                "reasoning": {"effort": "low"},
-                "max_tokens": 3000
-            },
-            timeout=120
-        )
-
-        ai_response.raise_for_status()
-
-        ai_result = ai_response.json()["choices"][0]
-
-        ai_report = ai_result["message"]["content"]
-
-        # Handle empty AI responses
-        if not ai_report:
-            ai_report = (
-                "The AI returned an empty report. "
-                f"Finish reason: {ai_result.get('finish_reason')}. "
-                "Please try again."
-            )
-
-    except requests.HTTPError as e:
-        ai_report = (
-            f"OpenRouter HTTP error: {e.response.status_code}\n\n"
-            f"{e.response.text}"
-        )
-
-    except (requests.RequestException, KeyError, IndexError, ValueError) as e:
-        ai_report = f"Error type: {type(e).__name__}"
-
-    mo.md(ai_report.replace("$", "USD "))
-    return
-
-
-@app.cell
-def _(X, duckdb, mo, risk_history, ticker_search):
-
-    # Verify that the Python and SQL calculations agree
-
-    mo.stop(
-        risk_history.empty,
-        mo.md("Select a security with available data.")
-    )
-
-    verification_date = risk_history.iloc[-1]["date"].date()
-
-    verification_sql = risk_history.iloc[-1]["exposure"]
-
-    with duckdb.connect(
-        "data/settleiq.duckdb",
-        read_only=True
-    ) as verification_con:
-
-        # Find security identifiers for the selected ticker
-        verification_ids = verification_con.execute("""
-            SELECT security_id
-            FROM securities
-            WHERE symbol = ?
-        """, [ticker_search.value.strip().upper()]).fetchall()
-
-        # Retrieve the original daily observations
-        verification_rows = verification_con.execute("""
-            SELECT security_id, quantity_fails, price
-            FROM settlement_failures
-            WHERE CAST(settlement_date AS DATE) = ?
-        """, [verification_date]).fetchall()
-
-    # Create a list of matching security IDs
-    verification_ids = [row[0] for row in verification_ids]
-
-    # Independently calculate exposure using Python
-    verification_python = 0
-
-    for security, quantity, price in verification_rows:
-        if security in verification_ids and price is not None:
-            verification_python += quantity * price
-
-    # Compare both calculations
-    verification_difference = abs(
-        verification_python - verification_sql
-    )
-
-    verification_status = (
-        "PASS" if verification_difference < 0.01 else "FAIL"
-    )
-
-    mo.md(f"""
-    ## Data Verification
-
-    - **Security:** {ticker_search.value.upper()}
-    - **Date:** {verification_date}
-    - **SQL calculation:** USD {verification_sql:,.2f}
-    - **Python calculation:** USD {verification_python:,.2f}
-    - **Difference:** USD {verification_difference:,.2f}
-    - **Verification result:** {verification_status}
-    """)
-    X
-    return
-
-
-@app.cell
-def _(duckdb, mo):
-
-    # Compare traditional and digital securities records
-
-    with duckdb.connect(
-        "data/settleiq.duckdb",
-        read_only=True
-    ) as recon_con:
-
-        reconciliation_results = recon_con.execute("""
-            WITH compared AS (
-                SELECT
-                    COALESCE(
-                        t.transaction_id,
-                        d.transaction_id
-                    ) AS transaction_id,
-
-                    COALESCE(t.asset, d.asset) AS asset,
-
-                    t.expected_owner,
-                    d.recorded_owner,
-
-                    t.expected_quantity,
-                    d.recorded_quantity,
-
-                    CASE
-                        WHEN t.transaction_id IS NULL
-                            THEN 'Unexpected digital record'
-
-                        WHEN d.transaction_id IS NULL
-                            THEN 'Missing digital record'
-
-                        WHEN t.expected_owner != d.recorded_owner
-                            THEN 'Ownership mismatch'
-
-                        WHEN t.expected_quantity != d.recorded_quantity
-                            THEN 'Quantity mismatch'
-
-                        ELSE 'Matched'
-                    END AS status
-
-                FROM simulated_traditional_register t
-
-                FULL OUTER JOIN simulated_digital_ledger d
-                    ON t.transaction_id = d.transaction_id
-            ),
-
-            asset_prices AS (
-                SELECT
-                    asset,
-                    MAX(reference_price) AS reference_price
-                FROM simulated_traditional_register
-                GROUP BY asset
-            )
-
-            SELECT
-                c.*,
-                p.reference_price,
-
-                CASE
-                    WHEN status = 'Missing digital record'
-                        THEN expected_quantity * reference_price
-
-                    WHEN status = 'Unexpected digital record'
-                        THEN recorded_quantity * reference_price
-
-                    WHEN status = 'Ownership mismatch'
-                        THEN expected_quantity * reference_price
-
-                    WHEN status = 'Quantity mismatch'
-                        THEN ABS(
-                            expected_quantity - recorded_quantity
-                        ) * reference_price
-
-                    ELSE 0
-                END AS estimated_exception_value
-
-            FROM compared c
-
-            LEFT JOIN asset_prices p
-                ON c.asset = p.asset
-
-            ORDER BY estimated_exception_value DESC
-
-        """).df()
-
-    mo.ui.table(reconciliation_results)
-
-    return (reconciliation_results,)
-
-
-@app.cell
-def _(mo, reconciliation_results):
-
-    # Calculate reconciliation performance indicators
-
-    recon_total = len(reconciliation_results)
-
-    recon_matched = (
-        reconciliation_results["status"] == "Matched"
-    ).sum()
-
-    recon_exceptions = recon_total - recon_matched
-
-    recon_expected = (
-        reconciliation_results["expected_quantity"].notna()
-    ).sum()
-
-    recon_match_rate = (
-        recon_matched / recon_expected
-    ) * 100
-
-    recon_total_value = reconciliation_results[
-        "estimated_exception_value"
-    ].sum()
-
-    mo.vstack([
-
-        mo.md("# Digital Asset Reconciliation Lab"),
-
-        mo.md(
-            "**SIMULATION:** This module uses fictional securities "
-            "and institutional transaction records."
-        ),
-
-        mo.hstack([
-
-            mo.md(
-                f"**Expected transfers**\n\n"
-                f"## {recon_expected:,}"
-            ),
-
-            mo.md(
-                f"**Reconciliation rate**\n\n"
-                f"## {recon_match_rate:.1f}%"
-            ),
-
-            mo.md(
-                f"**Operational exceptions**\n\n"
-                f"## {recon_exceptions:,}"
-            ),
-
-            mo.md(
-                f"**Exception value**\n\n"
-                f"## USD {recon_total_value:,.0f}"
-            )
-
-        ], widths="equal")
-    ])
-
-    return
-
-
-@app.cell
-def _(mo):
-
-    recon_filter = mo.ui.dropdown(
-        options=[
-            "Exceptions only",
-            "All transactions",
-            "Matched",
-            "Missing digital record",
-            "Unexpected digital record",
-            "Ownership mismatch",
-            "Quantity mismatch"
-        ],
-        value="Exceptions only",
-        label="Filter by reconciliation status"
-    )
-
-    recon_filter
-
-    return (recon_filter,)
-
-
-@app.cell
-def _(mo, recon_filter, reconciliation_results):
-
-    # Filter reconciliation results
-
-    if recon_filter.value == "All transactions":
-
-        recon_filtered = reconciliation_results.copy()
-
-    elif recon_filter.value == "Exceptions only":
-
-        recon_filtered = reconciliation_results[
-            reconciliation_results["status"] != "Matched"
-        ].copy()
-
-    else:
-
-        recon_filtered = reconciliation_results[
-            reconciliation_results["status"] == recon_filter.value
-        ].copy()
-
-    mo.vstack([
-        mo.md(f"### {len(recon_filtered)} transactions found"),
-        mo.ui.table(recon_filtered)
-    ])
-
-    return
-
-
-@app.cell
-def _(reconciliation_results):
-
-    recon_counts = reconciliation_results[
-        "status"
-    ].value_counts()
-
-    recon_counts
-
-    return
-
-
-@app.cell
-def _(mo, reconciliation_results):
-
-    # Identify transactions requiring investigation
-
-    recon_exception_ids = reconciliation_results.loc[
-        reconciliation_results["status"] != "Matched",
-        "transaction_id"
-    ].tolist()
-
-    recon_selector = mo.ui.dropdown(
-        options=recon_exception_ids,
-        value=recon_exception_ids[0],
-        label="Select a transaction to investigate"
-    )
-
-    mo.vstack([
-        mo.md("## Operational Exception Investigator"),
-        mo.md(
-            "Investigate discrepancies between traditional "
-            "and digital securities records."
-        ),
-        recon_selector
-    ])
-
-    return (recon_selector,)
-
-
-@app.cell
-def _(mo, recon_selector, reconciliation_results):
-
-    import pandas as _recon_pd
-
-    # Retrieve the selected transaction
-    recon_case = reconciliation_results[
-        reconciliation_results["transaction_id"]
-        == recon_selector.value
-    ].iloc[0]
-
-    # Suggested actions for each exception type
-    recon_actions = {
-        "Missing digital record":
-            "Check whether the expected transfer was submitted "
-            "to the digital ledger and confirm its processing status.",
-
-        "Unexpected digital record":
-            "Verify the authorization and origin of the digital "
-            "transfer against the traditional register.",
-
-        "Ownership mismatch":
-            "Compare the recorded recipient with the authorized "
-            "transfer instructions before approving reconciliation.",
-
-        "Quantity mismatch":
-            "Compare quantities across both systems and "
-            "investigate the outstanding difference."
-    }
-
-    # Format missing records
-    def _format_record(value):
-        if _recon_pd.isna(value):
-            return "Record unavailable"
-        return str(value)
-
-
-    # Display the investigation report
-    mo.vstack([
-
-        mo.md(
-            f"## Investigation: {recon_case['transaction_id']}"
-        ),
-
-        mo.md(
-            f"**Asset:** {recon_case['asset']}  \n"
-            f"**Exception:** {recon_case['status']}"
-        ),
-
-        mo.hstack([
-
-            mo.md(f"""
-    ### Traditional Register
-
-    **Expected recipient:**
-    {_format_record(recon_case['expected_owner'])}
-
-    **Expected quantity:**
-    {_format_record(recon_case['expected_quantity'])}
-    """),
-
-            mo.md(f"""
-    ### Digital Ledger
-
-    **Recorded recipient:**
-    {_format_record(recon_case['recorded_owner'])}
-
-    **Recorded quantity:**
-    {_format_record(recon_case['recorded_quantity'])}
-    """)
-
-        ]),
-
-        mo.md(
-            f"### Estimated Exception Value\n"
-            f"## USD {recon_case['estimated_exception_value']:,.2f}"
-        ),
-
-        mo.md("### Recommended Investigation"),
-
-        mo.md(recon_actions[recon_case["status"]]),
-
-        mo.md(
-            "*Simulated transaction. Estimated exception value "
-            "does not represent an actual financial loss.*"
-        )
-    ])
-
-    return
-
-
-@app.cell
-def _(duckdb):
-
-    # Prepare historical observations for machine learning
-
-    with duckdb.connect(
-        "data/settleiq.duckdb",
-        read_only=True
-    ) as ml_con:
-
-        ml_periods = ml_con.execute("""
-            WITH selected_securities AS (
-                SELECT security_id
-                FROM settlement_failures
-                WHERE YEAR(settlement_date) = 2025
-                GROUP BY security_id
-                ORDER BY COUNT(*) DESC, security_id
-                LIMIT 200
-            ),
-
-            daily_data AS (
-                SELECT
-                    security_id,
-                    settlement_date,
-                    SUM(quantity_fails) AS quantity,
-                    SUM(estimated_exposure) AS exposure
-
-                FROM settlement_failures
-
-                WHERE security_id IN (
-                    SELECT security_id
-                    FROM selected_securities
-                )
-                AND estimated_exposure IS NOT NULL
-
-                GROUP BY security_id, settlement_date
-            )
-
-            SELECT
-                security_id,
-
-                YEAR(settlement_date) * 24
-                + (MONTH(settlement_date) - 1) * 2
-                + CASE
-                    WHEN DAY(settlement_date) > 15
-                    THEN 1 ELSE 0
-                  END AS period_id,
-
-                AVG(exposure) AS average_exposure,
-                MAX(exposure) AS peak_exposure,
-                AVG(quantity) AS average_failed_quantity,
-                COUNT(*) AS reported_days
-
-            FROM daily_data
-
-            GROUP BY security_id, period_id
-
-            ORDER BY security_id, period_id
-
-        """).df()
-
-    ml_periods.head(10)
-
-    return (ml_periods,)
-
-
-@app.cell
-def _(ml_periods, mo):
-
-    # Identify the following reporting period
-
-    ml_periods["next_exposure"] = (
-        ml_periods.groupby("security_id")[
-            "average_exposure"
-        ].shift(-1)
-    )
-
-    ml_periods["next_period"] = (
-        ml_periods.groupby("security_id")[
-            "period_id"
-        ].shift(-1)
-    )
-
-    # Keep observations with a consecutive future period
-
-    ml_dataset = ml_periods[
-        (
-            ml_periods["next_period"]
-            == ml_periods["period_id"] + 1
-        )
-        & (ml_periods["average_exposure"] > 0)
-    ].copy()
-
-    # Target: exposure doubles in the next period
-
-    ml_dataset["high_future_exposure"] = (
-        ml_dataset["next_exposure"]
-        >= 2 * ml_dataset["average_exposure"]
-    ).astype(int)
-
-    mo.md(f"""
-    ## Predictive Model — Dataset Preparation
-
-    - **Securities:** {ml_dataset["security_id"].nunique():,}
-    - **Training and evaluation observations:** {len(ml_dataset):,}
-    - **Elevated future exposure cases:** {ml_dataset["high_future_exposure"].sum():,}
-    - **Positive class percentage:** {ml_dataset["high_future_exposure"].mean():.2%}
-    """)
-
-    return (ml_dataset,)
-
-
-@app.cell
-def _(ml_dataset, mo):
-
-    # Define the variables used to make predictions
-
-    ml_features = [
-        "average_exposure",
-        "peak_exposure",
-        "average_failed_quantity",
-        "reported_days"
-    ]
-
-    # January 2026 is our testing cutoff
-    ml_cutoff = 2026 * 24
-
-    # Training observations and their outcomes belong to 2025
-    ml_train = ml_dataset[
-        ml_dataset["next_period"] < ml_cutoff
-    ].copy()
-
-    # Test on later observations from 2026
-    ml_test = ml_dataset[
-        ml_dataset["period_id"] >= ml_cutoff
-    ].copy()
-
-    # Separate features and target variables
-    ml_X_train = ml_train[ml_features]
-    ml_y_train = ml_train["high_future_exposure"]
-
-    ml_X_test = ml_test[ml_features]
-    ml_y_test = ml_test["high_future_exposure"]
-
-    mo.md(f"""
-    ## Model Training and Testing
-
-    - **Training observations:** {len(ml_train):,}
-    - **Testing observations:** {len(ml_test):,}
-    - **Training positive rate:** {ml_y_train.mean():.2%}
-    - **Testing positive rate:** {ml_y_test.mean():.2%}
-    """)
-
-    return ml_X_test, ml_X_train, ml_features, ml_y_test, ml_y_train
-
-
-@app.cell
-def _(ml_X_test, ml_X_train, ml_y_train, mo):
-
     from sklearn.linear_model import LogisticRegression
     from sklearn.preprocessing import StandardScaler
     from sklearn.pipeline import make_pipeline
-    import numpy as ml_np
-
-    # Reduce the influence of extremely large financial values
-    ml_X_train_log = ml_np.log1p(ml_X_train)
-    ml_X_test_log = ml_np.log1p(ml_X_test)
-
-    # Standardize features and train the model
-    ml_model = make_pipeline(
-        StandardScaler(),
-        LogisticRegression(
-            max_iter=1000,
-            random_state=42
-        )
-    )
-
-    ml_model.fit(ml_X_train_log, ml_y_train)
-
-    # Generate predictions for unseen observations
-    ml_predictions = ml_model.predict(ml_X_test_log)
-
-    ml_probabilities = ml_model.predict_proba(
-        ml_X_test_log
-    )[:, 1]
-
-    mo.md("### Logistic Regression model trained successfully.")
-
-    return ml_model, ml_np, ml_predictions, ml_probabilities
-
-
-@app.cell
-def _(ml_predictions, ml_probabilities, ml_y_test, ml_y_train, mo):
-
     from sklearn.metrics import (
-        accuracy_score,
-        precision_score,
-        recall_score,
-        f1_score,
-        roc_auc_score,
-        average_precision_score
+        accuracy_score, precision_score, recall_score, f1_score,
+        roc_auc_score, average_precision_score, roc_curve
     )
-
-    # Evaluate model performance
-    ml_accuracy = accuracy_score(
-        ml_y_test, ml_predictions
-    )
-
-    ml_precision = precision_score(
-        ml_y_test, ml_predictions, zero_division=0
-    )
-
-    ml_recall = recall_score(
-        ml_y_test, ml_predictions, zero_division=0
-    )
-
-    ml_f1 = f1_score(
-        ml_y_test, ml_predictions, zero_division=0
-    )
-
-    ml_auc = roc_auc_score(
-        ml_y_test, ml_probabilities
-    )
-
-    ml_ap = average_precision_score(
-        ml_y_test, ml_probabilities
-    )
-
-    # Baseline: always predict the training majority class
-    ml_majority = ml_y_train.mode().iloc[0]
-
-    ml_baseline = (
-        ml_y_test == ml_majority
-    ).mean()
-
-    mo.vstack([
-
-        mo.md("## Predictive Risk Intelligence"),
-
-        mo.hstack([
-
-            mo.md(
-                f"**Model Accuracy**\n\n"
-                f"## {ml_accuracy:.1%}"
-            ),
-
-            mo.md(
-                f"**Baseline Accuracy**\n\n"
-                f"## {ml_baseline:.1%}"
-            ),
-
-            mo.md(
-                f"**ROC AUC**\n\n"
-                f"## {ml_auc:.3f}"
-            )
-
-        ], widths="equal"),
-
-        mo.hstack([
-
-            mo.md(
-                f"**Precision**\n\n"
-                f"## {ml_precision:.1%}"
-            ),
-
-            mo.md(
-                f"**Recall**\n\n"
-                f"## {ml_recall:.1%}"
-            ),
-
-            mo.md(
-                f"**F1 Score**\n\n"
-                f"## {ml_f1:.3f}"
-            )
-
-        ], widths="equal"),
-
-        mo.md(f"""
-    **Average Precision:** {ml_ap:.3f}
-
-    **No-skill Average Precision:** {ml_y_test.mean():.3f}
-
-    *Evaluated on unseen 2026 observations.*
-    """)
-    ])
-
-    return (ml_auc,)
+    _ = load_dotenv()
+    return mo, duckdb, alt, pd, np, os, requests, LogisticRegression, StandardScaler, make_pipeline, accuracy_score, precision_score, recall_score, f1_score, roc_auc_score, average_precision_score, roc_curve
 
 
-@app.cell
-def _(alt, ml_auc, ml_probabilities, ml_y_test):
-
-    from sklearn.metrics import roc_curve
-    import pandas as _ml_pd
-
-    # Calculate the ROC curve
-    ml_fpr, ml_tpr, ml_thresholds = roc_curve(
-        ml_y_test,
-        ml_probabilities
-    )
-
-    ml_roc_data = _ml_pd.DataFrame({
-        "false_positive_rate": ml_fpr,
-        "true_positive_rate": ml_tpr
-    })
-
-    # Random prediction baseline
-    ml_random_data = _ml_pd.DataFrame({
-        "false_positive_rate": [0, 1],
-        "true_positive_rate": [0, 1]
-    })
-
-    # Model performance curve
-    ml_roc_chart = alt.Chart(ml_roc_data).mark_line(
-        color="#2563EB",
-        strokeWidth=3
-    ).encode(
-        x=alt.X(
-            "false_positive_rate:Q",
-            title="False Positive Rate"
-        ),
-        y=alt.Y(
-            "true_positive_rate:Q",
-            title="True Positive Rate"
-        ),
-        tooltip=[
-            "false_positive_rate",
-            "true_positive_rate"
-        ]
-    )
-
-    # Random baseline
-    ml_random_chart = alt.Chart(
-        ml_random_data
-    ).mark_line(
-        color="gray",
-        strokeDash=[5, 5]
-    ).encode(
-        x="false_positive_rate:Q",
-        y="true_positive_rate:Q"
-    )
-
-    (ml_roc_chart + ml_random_chart).properties(
-        title=f"Model Performance | ROC AUC: {ml_auc:.3f}",
-        width="container",
-        height=350
-    ).interactive()
-
-    return
-
-
-@app.cell
-def _(duckdb, ml_features, ml_model, ml_np, ml_periods, mo):
-
-    # Select the latest available reporting period
-    ml_latest_period = ml_periods["period_id"].max()
-
-    ml_watchlist = ml_periods[
-        (ml_periods["period_id"] == ml_latest_period)
-        & (ml_periods["average_exposure"] > 0)
-    ].copy()
-
-    # Generate model scores
-    ml_watchlist["risk_score"] = (
-        ml_model.predict_proba(
-            ml_np.log1p(ml_watchlist[ml_features])
-        )[:, 1]
-    )
-
-    # Retrieve security information
-    with duckdb.connect(
-        "data/settleiq.duckdb",
-        read_only=True
-    ) as ml_watch_con:
-
-        ml_security_names = ml_watch_con.execute("""
-            SELECT security_id, symbol, description
-            FROM securities
-        """).df()
-
-    # Combine predictions with security information
-    ml_ranked_watchlist = ml_watchlist.merge(
-        ml_security_names,
-        on="security_id",
-        how="left"
-    )
-
-    # Rank securities by model score
-    ml_ranked_watchlist = ml_ranked_watchlist.sort_values(
-        "risk_score",
-        ascending=False
-    ).reset_index(drop=True)
-
-    mo.md(f"""
-    ## Predictive Risk Watchlist
-
-    **Securities evaluated:** {len(ml_ranked_watchlist)}
-
-    Experimental ranking of securities based on their
-    likelihood of experiencing doubled average reported
-    FTD exposure in the next reporting period.
-
-    *Model scores are not calibrated probabilities.*
-    """)
-
-    return (ml_ranked_watchlist,)
-
-
-@app.cell
+@app.cell(hide_code=True)
 def _(mo):
-
-    ml_watch_limit = mo.ui.slider(
-        start=5,
-        stop=50,
-        step=5,
-        value=10,
-        label="Number of securities to investigate",
-        show_value=True
+    # A persistent navigation control stays visible as the content updates.
+    page = mo.ui.radio(
+        options=["Overview", "Market Risk", "AI Analyst", "Reconciliation", "Predictive"],
+        value="Overview", inline=True, label=""
     )
+    mo.vstack([
+        mo.Html("""
+        <div style="background:#0b192e;color:#f8fafc;border-radius:14px;padding:26px 30px;">
+          <div style="font-size:12px;letter-spacing:2px;color:#7dd3fc;font-weight:700;">SECURITIES OPERATIONS INTELLIGENCE</div>
+          <div style="font-size:38px;font-weight:750;line-height:1.3;">SettleIQ<span style="color:#38bdf8;">.</span></div>
+          <div style="font-size:15px;color:#cbd5e1;">Monitor settlement exposure. Investigate exceptions. Prioritize operational review.</div>
+          <div style="font-size:12px;color:#94a3b8;margin-top:14px;">INDEPENDENT EDUCATIONAL PROTOTYPE &nbsp; | &nbsp; SEC HISTORICAL DATA + SIMULATED DIGITAL SECURITIES</div>
+        </div>
+        """),
+        page
+    ], gap=1)
+    return page,
 
-    ml_watch_limit
 
-    return (ml_watch_limit,)
+@app.cell(hide_code=True)
+def _(mo, pd):
+    # Shared display helpers keep the presentation consistent.
+    def metric_row(items):
+        return mo.hstack([
+            mo.stat(value=str(value), label=label, bordered=True)
+            for label, value in items
+        ], widths="equal", gap=1, wrap=True)
 
 
-@app.cell
-def _(ml_ranked_watchlist, ml_watch_limit, mo):
+    def usd(value):
+        if pd.isna(value):
+            return "Unavailable"
+        return f"USD {value:,.2f}"
 
-    ml_watch_display = ml_ranked_watchlist.head(
-        ml_watch_limit.value
-    ).copy()
 
-    ml_watch_display["Model score (%)"] = (
-        ml_watch_display["risk_score"] * 100
-    ).round(1)
+    def units(value):
+        if pd.isna(value):
+            return "Record unavailable"
+        return f"{value:,.0f}"
+    return metric_row, usd, units
 
-    ml_watch_display["Average exposure (USD)"] = (
-        ml_watch_display["average_exposure"].round(2)
-    )
 
-    ml_watch_display["Peak exposure (USD)"] = (
-        ml_watch_display["peak_exposure"].round(2)
-    )
+@app.cell(hide_code=True)
+def _(duckdb):
+    # Market overview: aggregate inside DuckDB, not in browser memory.
+    with duckdb.connect("data/settleiq.duckdb", read_only=True) as _con:
+        overview = _con.execute("""
+            SELECT COUNT(*) AS total_records,
+                   COUNT(DISTINCT security_id) AS total_securities,
+                   MIN(settlement_date) AS first_date,
+                   MAX(settlement_date) AS last_date
+            FROM settlement_failures
+        """).df()
+        daily_trend = _con.execute("""
+            SELECT CAST(settlement_date AS DATE) AS date,
+                   COUNT(*) AS failure_records,
+                   SUM(quantity_fails) AS failed_quantity,
+                   SUM(estimated_exposure) AS daily_exposure
+            FROM settlement_failures
+            GROUP BY date ORDER BY date
+        """).df()
+        latest_market = _con.execute("""
+            SELECT s.symbol, s.description, f.security_id,
+                   SUM(f.estimated_exposure) AS exposure
+            FROM settlement_failures f
+            JOIN securities s ON f.security_id = s.security_id
+            WHERE f.settlement_date = (SELECT MAX(settlement_date) FROM settlement_failures)
+              AND f.estimated_exposure IS NOT NULL
+            GROUP BY s.symbol, s.description, f.security_id
+            ORDER BY exposure DESC LIMIT 10
+        """).df()
+    return overview, daily_trend, latest_market
 
-    ml_watch_display = ml_watch_display[
-        [
-            "symbol",
-            "description",
-            "security_id",
-            "Model score (%)",
-            "Average exposure (USD)",
-            "Peak exposure (USD)",
-            "reported_days"
-        ]
-    ]
 
-    mo.ui.table(ml_watch_display)
+@app.cell(hide_code=True)
+def _(alt, daily_trend, latest_market, metric_row, mo, overview, usd):
+    # Dashboard snapshot uses a single reporting date for exposure.
+    _overview = overview.iloc[0]
+    _latest = daily_trend.iloc[-1]
+    _daily = daily_trend.assign(exposure_billions=daily_trend["daily_exposure"] / 1e9)
+    _top = latest_market.assign(exposure_millions=latest_market["exposure"] / 1e6)
 
+    _market_chart = alt.Chart(_daily).mark_line(color="#2563eb").encode(
+        x=alt.X("date:T", title="Settlement date", axis=alt.Axis(format="%b %Y")),
+        y=alt.Y("exposure_billions:Q", title="Estimated FTD value (USD billions)"),
+        tooltip=[alt.Tooltip("date:T", title="Date", format="%Y-%m-%d"),
+                 alt.Tooltip("exposure_billions:Q", title="USD billions", format=",.2f"),
+                 alt.Tooltip("failure_records:Q", title="Records", format=",")]
+    ).properties(width="container", height=310).interactive()
+
+    _top_chart = alt.Chart(_top).mark_bar(color="#0d9488", cornerRadiusEnd=3).encode(
+        x=alt.X("exposure_millions:Q", title="Estimated FTD value (USD millions)"),
+        y=alt.Y("symbol:N", sort="-x", title=None),
+        tooltip=["symbol:N", "security_id:N", "description:N",
+                 alt.Tooltip("exposure:Q", title="USD", format=",.2f")]
+    ).properties(width="container", height=285)
+
+    overview_panel = mo.vstack([
+        mo.md("## Market Intelligence Overview"),
+    mo.md("**Business question:** How can financial operations and risk analysts identify unusual securities settlement activity, investigate outstanding fails-to-deliver, and understand the estimated financial significance using real SEC data?"),
+        mo.md(f"**Latest available SEC settlement date:** {_latest['date']:%B %d, %Y}  |  Historical data, not live market data."),
+        metric_row([
+            ("SEC observations", f"{_overview['total_records']:,.0f}"),
+            ("Unique security IDs", f"{_overview['total_securities']:,.0f}"),
+            ("Latest daily estimated FTD value", f"USD {_latest['daily_exposure']/1e9:,.2f}B"),
+            ("Latest day records", f"{_latest['failure_records']:,.0f}")
+        ]),
+        mo.md("### Historical market trend"), _market_chart,
+        mo.md("### Largest reported exposures on the latest date"), _top_chart,
+        mo.md(f"**Coverage:** {_overview['first_date']:%Y-%m-%d} to {_overview['last_date']:%Y-%m-%d}. "
+              "Estimated value equals outstanding failed quantity multiplied by the SEC-reported reference price. "
+              "Missing prices are excluded from value totals. Outstanding balances can persist across days; "
+              "they are not realized losses, new fails, or failure rates. The dataset has no total settlement volume."),
+        mo.md("[SEC Fails-to-Deliver data](https://www.sec.gov/data-research/sec-markets-data/fails-deliver-data) · "
+              "Use Market Risk to screen and investigate, AI Analyst for grounded explanations, "
+              "Reconciliation for simulated operational exceptions, and Predictive for experimental scores.")
+    ], gap=2)
+    return overview_panel,
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    ticker_search = mo.ui.text(value="AAPL", label="Security ticker", placeholder="AAPL, SPY, NVDA")
+    scanner_minimum = mo.ui.slider(start=0, stop=100, step=5, value=5,
+        label="Minimum latest exposure (USD millions)", show_value=True)
+    return ticker_search, scanner_minimum
+
+
+@app.cell(hide_code=True)
+def _(duckdb, ticker_search):
+    # REQUIRED SQL JOIN: parameterized search joins securities and failures.
+    with duckdb.connect("data/settleiq.duckdb", read_only=True) as _con:
+        security_history = _con.execute("""
+            SELECT CAST(f.settlement_date AS DATE) AS date, s.symbol,
+                   SUM(f.quantity_fails) AS failed_quantity,
+                   SUM(f.estimated_exposure) AS exposure
+            FROM settlement_failures f
+            JOIN securities s ON f.security_id = s.security_id
+            WHERE s.symbol = ? AND f.estimated_exposure IS NOT NULL
+            GROUP BY date, s.symbol ORDER BY date
+        """, [ticker_search.value.strip().upper()]).df()
+    risk_history = security_history.sort_values("date").copy()
+    return risk_history,
+
+
+@app.cell(hide_code=True)
+def _(alt, metric_row, mo, risk_history, usd):
+    if risk_history.empty:
+        risk_panel = mo.md("No priced SEC observations found for this ticker.")
+    else:
+        _latest = risk_history.iloc[-1]
+        _prior = risk_history.iloc[:-1].tail(20)
+        _median = _prior["exposure"].median()
+        _valid = len(_prior) >= 5 and _median > 0
+        _multiple = _latest["exposure"] / _median if _valid else None
+        _priority = ("High priority" if _multiple >= 2 else "Elevated" if _multiple >= 1.25 else "Normal range") if _valid else "Insufficient history"
+        _chart_data = risk_history.assign(exposure_millions=risk_history["exposure"] / 1e6)
+        _chart = alt.Chart(_chart_data).mark_line(color="#2563eb", point=True).encode(
+            x=alt.X("date:T", title="Settlement date"),
+            y=alt.Y("exposure_millions:Q", title="Estimated FTD value (USD millions)"),
+            tooltip=[alt.Tooltip("date:T", format="%Y-%m-%d"), "symbol:N",
+                     alt.Tooltip("failed_quantity:Q", format=","),
+                     alt.Tooltip("exposure:Q", title="USD", format=",.2f")]
+        ).properties(width="container", height=300).interactive()
+        risk_panel = mo.vstack([
+            mo.md(f"### {_latest['symbol']} · {_priority}"),
+            mo.md(f"Latest priced observation: **{_latest['date']:%Y-%m-%d}**"),
+            metric_row([
+                ("Latest estimated FTD value", usd(_latest["exposure"])),
+                ("Prior median", usd(_median) if _valid else "N/A"),
+                ("Exposure multiple", f"{_multiple:.2f}x" if _valid else "N/A"),
+                ("Change from median", f"{(_multiple-1)*100:+.1f}%" if _valid else "N/A")
+            ]),
+            _chart,
+            mo.md("Baseline: up to 20 previous priced reporting days (minimum five). "
+                  "Screening cutoffs: 1.25x elevated, 2x high. These are experimental rules, not regulatory standards. "
+                  "Tickers can combine multiple security IDs; unreported days are not assumed to be zero."),
+            mo.accordion({"View daily records": mo.ui.table(risk_history)})
+        ], gap=2)
+    return risk_panel,
+
+
+@app.cell(hide_code=True)
+def _(duckdb, scanner_minimum):
+    # Original market scanner: individual CUSIPs, 90-day lookback.
+    with duckdb.connect("data/settleiq.duckdb", read_only=True) as _con:
+        scanner_results = _con.execute("""
+        WITH latest_date AS (
+            SELECT MAX(settlement_date) AS as_of
+            FROM settlement_failures
+        ),
+
+        daily AS (
+            SELECT
+                security_id,
+                settlement_date,
+                SUM(estimated_exposure) AS exposure
+            FROM settlement_failures
+            WHERE settlement_date >= (
+                SELECT as_of - INTERVAL '90 days'
+                FROM latest_date
+            )
+            AND estimated_exposure IS NOT NULL
+            GROUP BY security_id, settlement_date
+        ),
+
+        ranked AS (
+            SELECT
+                *,
+                ROW_NUMBER() OVER (
+                    PARTITION BY security_id
+                    ORDER BY settlement_date DESC
+                ) AS day_rank
+            FROM daily
+        ),
+
+        metrics AS (
+            SELECT
+                security_id,
+
+                MAX(settlement_date) AS latest_reported_date,
+
+                MAX(exposure) FILTER (
+                    WHERE day_rank = 1
+                ) AS latest_exposure,
+
+                MEDIAN(exposure) FILTER (
+                    WHERE day_rank BETWEEN 2 AND 21
+                ) AS historical_median,
+
+                COUNT(*) FILTER (
+                    WHERE day_rank BETWEEN 2 AND 21
+                ) AS historical_days
+
+            FROM ranked
+            GROUP BY security_id
+        ),
+
+        scored AS (
+            SELECT
+                *,
+                latest_exposure /
+                    NULLIF(historical_median, 0)
+                    AS exposure_multiple
+            FROM metrics
+            WHERE historical_days >= 5
+            AND historical_median > 0
+        )
+
+        SELECT
+            s.symbol,
+            s.description,
+            r.security_id,
+            r.latest_reported_date,
+            ROUND(r.latest_exposure, 2) AS latest_exposure,
+            ROUND(r.historical_median, 2) AS historical_median,
+            ROUND(r.exposure_multiple, 2) AS exposure_multiple,
+            r.historical_days,
+
+            CASE
+                WHEN r.exposure_multiple >= 2
+                    THEN 'High'
+                ELSE 'Elevated'
+            END AS priority
+
+        FROM scored r
+        JOIN securities s
+            ON r.security_id = s.security_id
+
+        WHERE r.latest_reported_date = (
+            SELECT as_of FROM latest_date
+        )
+        AND r.latest_exposure >= ?
+        AND r.exposure_multiple >= 1.25
+
+        ORDER BY r.latest_exposure DESC
+        LIMIT 20
+    """, [scanner_minimum.value * 1_000_000]).df()
+    return scanner_results,
+
+
+@app.cell(hide_code=True)
+def _(alt, mo, scanner_results):
+    if scanner_results.empty:
+        scanner_panel = mo.md("No securities meet this threshold. Try lowering the minimum exposure.")
+    else:
+        _data = scanner_results.assign(exposure_millions=scanner_results["latest_exposure"] / 1e6)
+        _chart = alt.Chart(_data.head(10)).mark_bar(cornerRadiusEnd=3).encode(
+            x=alt.X("exposure_millions:Q", title="Latest estimated value (USD millions)"),
+            y=alt.Y("symbol:N", sort="-x", title=None),
+            color=alt.Color("priority:N", scale=alt.Scale(domain=["High", "Elevated"], range=["#dc2626", "#d97706"])),
+            tooltip=["symbol:N", "security_id:N", "priority:N",
+                     alt.Tooltip("latest_exposure:Q", format=",.2f"),
+                     alt.Tooltip("exposure_multiple:Q", format=".2f")]
+        ).properties(width="container", height=270)
+        _table = scanner_results.rename(columns={
+            "symbol":"Ticker", "description":"Security", "security_id":"CUSIP",
+            "latest_reported_date":"Date", "latest_exposure":"Latest value (USD)",
+            "historical_median":"Prior median (USD)", "exposure_multiple":"Multiple",
+            "historical_days":"Prior days", "priority":"Priority"})
+        scanner_panel = mo.vstack([_chart, mo.ui.table(_table)], gap=2)
+    return scanner_panel,
+
+
+@app.cell(hide_code=True)
+def _(duckdb, mo, risk_history, ticker_search, usd):
+    # REQUIRED VERIFICATION: recalculate exposure independently from raw fields.
+    # No stray X and no mo.stop: missing data must not stop other pages.
+    if risk_history.empty:
+        verification_panel = mo.md("Select a ticker with priced data to run verification.")
+    else:
+        _date = risk_history.iloc[-1]["date"].date()
+        _sql_value = risk_history.iloc[-1]["exposure"]
+        with duckdb.connect("data/settleiq.duckdb", read_only=True) as _con:
+            _ids = _con.execute("SELECT security_id FROM securities WHERE symbol = ?",
+                [ticker_search.value.strip().upper()]).fetchall()
+            _rows = _con.execute("""
+                SELECT security_id, quantity_fails, price FROM settlement_failures
+                WHERE CAST(settlement_date AS DATE) = ?
+            """, [_date]).fetchall()
+        _security_ids = {row[0] for row in _ids}
+        _python_value = 0.0
+        for _security, _quantity, _price in _rows:
+            if _security in _security_ids and _price is not None and _quantity is not None:
+                _python_value += _quantity * _price
+        _difference = abs(_python_value - _sql_value)
+        _passed = _difference < 0.01
+        verification_panel = mo.md(f"""
+        **{'PASS' if _passed else 'FAIL'} — independent Python vs. SQL**
+
+        Date: {_date}  
+        SQL result: {usd(_sql_value)}  
+        Python (quantity × price): {usd(_python_value)}  
+        Absolute difference: {usd(_difference)}
+        """).callout(kind="success" if _passed else "danger")
+    return verification_panel,
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    ai_form = mo.md("""
+    **Ticker**
+
+    {ticker}
+
+    **Investigation question**
+
+    {question}
+    """).batch(
+        ticker=mo.ui.text(value="AAPL"),
+        question=mo.ui.text_area(value="Why should this security be investigated?", full_width=True)
+    ).form(submit_button_label="Generate Intelligence Report")
+    return ai_form,
+
+
+@app.cell(hide_code=True)
+def _(ai_form, duckdb, mo, os, requests, usd):
+    # REQUIRED AI STEP: the authorized course model interprets SQL-derived facts.
+    # A helper returns a status panel instead of stopping downstream dashboard cells.
+    def _generate_report(submission):
+        if submission is None:
+            return mo.md("Submit a ticker and question to generate a report.")
+        ticker = submission["ticker"].strip().upper()
+        question = submission["question"].strip()
+        if not ticker or not question:
+            return mo.md("Enter a ticker and a question.")
+        if len(question) > 1500:
+            return mo.md("Please keep your question under 1,500 characters.")
+        with duckdb.connect("data/settleiq.duckdb", read_only=True) as con:
+            data = con.execute("""
+                SELECT CAST(f.settlement_date AS DATE) AS date,
+                       SUM(f.quantity_fails) AS failed_quantity,
+                       SUM(f.estimated_exposure) AS exposure
+                FROM settlement_failures f
+                JOIN securities s ON f.security_id = s.security_id
+                WHERE s.symbol = ? AND f.estimated_exposure IS NOT NULL
+                GROUP BY date ORDER BY date DESC LIMIT 21
+            """, [ticker]).df()
+        if data.empty:
+            return mo.md("No priced SEC records found for this ticker.")
+        latest = data.iloc[0]["exposure"]
+        baseline = data.iloc[1:]["exposure"].median()
+        multiple = f"{latest/baseline:.2f}x" if len(data) >= 6 and baseline > 0 else "Insufficient history"
+        context = f"""
+        Ticker: {ticker}
+        Latest priced date: {data.iloc[0]['date']}
+        Latest estimated exposure: {usd(latest)}
+        Prior median: {usd(baseline)}
+        Exposure multiple: {multiple}
+        Recent SEC observations (priced rows only):
+        {data.to_string(index=False)}
+        Analyst question: {question}
+        """
+        key = os.getenv("OPENROUTER_API_KEY")
+        if not key:
+            return mo.md("OpenRouter API key is not configured on the server.")
+        try:
+            response = requests.post(
+                "https://openrouter.ai/api/v1/chat/completions",
+                headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                json={"model": "deepseek/deepseek-v4.1-flash-1017",
+                      "messages": [
+                          {"role": "system", "content": "You are a securities settlement operations analyst. "
+                           "Use only supplied SEC data. Structure the report into Executive Summary, Key Risk Indicators, "
+                           "Recommended Investigation and Data Limitations. Use USD instead of dollar signs. "
+                           "Do not invent causes or figures; distinguish outstanding FTD values from actual losses. "
+                           "Do not provide investment recommendations. If the question cannot be answered, say so."},
+                          {"role": "user", "content": context}],
+                      "temperature": 0.2, "reasoning": {"effort": "low"}, "max_tokens": 3000},
+                timeout=120
+            )
+            response.raise_for_status()
+            result = response.json()["choices"][0]
+            report = result["message"]["content"]
+            if not report:
+                return mo.md(f"No report returned (finish reason: {result.get('finish_reason')}). Please retry.")
+            return mo.vstack([
+                mo.md(f"**Database evidence:** {usd(latest)} latest value | {usd(baseline)} prior median | {multiple}"),
+                mo.md(report.replace("$", "USD ")),
+                mo.md("AI interpretation can be incorrect. Verify figures against the underlying SEC records.")
+            ], gap=2)
+        except requests.HTTPError as error:
+            return mo.md(f"AI service returned HTTP {error.response.status_code}. Please retry or check course model access.")
+        except (requests.RequestException, KeyError, IndexError, ValueError, TypeError):
+            return mo.md("Unable to generate the report. Please retry.")
+
+    ai_panel = _generate_report(ai_form.value)
+    return ai_panel,
+
+
+@app.cell(hide_code=True)
+def _(duckdb):
+    # GOING FURTHER: FULL OUTER JOIN retains records missing from either system.
+    with duckdb.connect("data/settleiq.duckdb", read_only=True) as _con:
+        reconciliation_results = _con.execute("""
+        WITH compared AS (
+            SELECT
+                COALESCE(
+                    t.transaction_id,
+                    d.transaction_id
+                ) AS transaction_id,
+
+                COALESCE(t.asset, d.asset) AS asset,
+
+                t.expected_owner,
+                d.recorded_owner,
+
+                t.expected_quantity,
+                d.recorded_quantity,
+
+                CASE
+                    WHEN t.transaction_id IS NULL
+                        THEN 'Unexpected digital record'
+
+                    WHEN d.transaction_id IS NULL
+                        THEN 'Missing digital record'
+
+                    WHEN t.expected_owner != d.recorded_owner
+                        THEN 'Ownership mismatch'
+
+                    WHEN t.expected_quantity != d.recorded_quantity
+                        THEN 'Quantity mismatch'
+
+                    ELSE 'Matched'
+                END AS status
+
+            FROM simulated_traditional_register t
+
+            FULL OUTER JOIN simulated_digital_ledger d
+                ON t.transaction_id = d.transaction_id
+        ),
+
+        asset_prices AS (
+            SELECT
+                asset,
+                MAX(reference_price) AS reference_price
+            FROM simulated_traditional_register
+            GROUP BY asset
+        )
+
+        SELECT
+            c.*,
+            p.reference_price,
+
+            CASE
+                WHEN status = 'Missing digital record'
+                    THEN expected_quantity * reference_price
+
+                WHEN status = 'Unexpected digital record'
+                    THEN recorded_quantity * reference_price
+
+                WHEN status = 'Ownership mismatch'
+                    THEN expected_quantity * reference_price
+
+                WHEN status = 'Quantity mismatch'
+                    THEN ABS(
+                        expected_quantity - recorded_quantity
+                    ) * reference_price
+
+                ELSE 0
+            END AS estimated_exception_value
+
+        FROM compared c
+
+        LEFT JOIN asset_prices p
+            ON c.asset = p.asset
+
+        ORDER BY estimated_exception_value DESC
+    """).df()
+    return reconciliation_results,
+
+
+@app.cell(hide_code=True)
+def _(mo, reconciliation_results):
+    recon_filter = mo.ui.dropdown(options=["Exceptions only", "All transactions", "Matched",
+        "Missing digital record", "Unexpected digital record", "Ownership mismatch", "Quantity mismatch"],
+        value="Exceptions only", label="Exception type")
+    _recon_ids = reconciliation_results.loc[reconciliation_results["status"] != "Matched", "transaction_id"].tolist()
+    recon_selector = mo.ui.dropdown(options=_recon_ids, value=_recon_ids[0] if _recon_ids else None,
+        label="Transaction to investigate")
+    return recon_filter, recon_selector
+
+
+@app.cell(hide_code=True)
+def _(alt, metric_row, mo, reconciliation_results, usd):
+    _expected = reconciliation_results["expected_quantity"].notna().sum()
+    _matched = (reconciliation_results["status"] == "Matched").sum()
+    _exceptions = len(reconciliation_results) - _matched
+    _rate = _matched / _expected if _expected else 0
+    _total_value = reconciliation_results["estimated_exception_value"].sum()
+    _counts = reconciliation_results["status"].value_counts().rename_axis("status").reset_index(name="count")
+    _expected_counts = {"Matched":75, "Missing digital record":10, "Ownership mismatch":8,
+        "Quantity mismatch":7, "Unexpected digital record":3}
+    _recon_pass = dict(zip(_counts["status"], _counts["count"])) == _expected_counts
+    _chart = alt.Chart(_counts[_counts["status"] != "Matched"]).mark_bar(color="#d97706", cornerRadiusEnd=3).encode(
+        x=alt.X("count:Q", title="Transactions", axis=alt.Axis(tickMinStep=1)),
+        y=alt.Y("status:N", title=None, sort="-x"), tooltip=["status:N", "count:Q"]
+    ).properties(width="container", height=190)
+    recon_summary = mo.vstack([
+        mo.md("## Digital Asset Reconciliation Lab"),
+        mo.md("**SIMULATED DATA ONLY.** Fictional assets and institutions; no KALYP records or actual blockchain transactions."),
+        metric_row([("Expected transfers", f"{_expected:,}"), ("Matched expected transfers", f"{_rate:.1%}"),
+                    ("Operational exceptions", f"{_exceptions:,}"), ("Affected notional value", usd(_total_value))]),
+        mo.md("### Exception distribution"), _chart,
+        mo.md(f"**Simulation validation:** {'PASS' if _recon_pass else 'FAIL'} · Expected counts compared with actual SQL output. "
+              "The match rate uses expected transfers; exceptions also include unexpected digital records.")
+    ], gap=2)
+    return recon_summary,
+
+
+@app.cell(hide_code=True)
+def _(mo, recon_filter, reconciliation_results):
+    if recon_filter.value == "All transactions":
+        _filtered = reconciliation_results.copy()
+    elif recon_filter.value == "Exceptions only":
+        _filtered = reconciliation_results[reconciliation_results["status"] != "Matched"].copy()
+    else:
+        _filtered = reconciliation_results[reconciliation_results["status"] == recon_filter.value].copy()
+    recon_table_panel = mo.vstack([mo.md(f"**{len(_filtered)} transactions**"), mo.ui.table(_filtered)])
+    return recon_table_panel,
+
+
+@app.cell(hide_code=True)
+def _(mo, pd, recon_selector, reconciliation_results, units, usd):
+    _selected = reconciliation_results[reconciliation_results["transaction_id"] == recon_selector.value]
+    if _selected.empty:
+        recon_case_panel = mo.md("No exception selected.")
+    else:
+        _case = _selected.iloc[0]
+        _actions = {
+            "Missing digital record": "Confirm whether the expected transfer was submitted and check processing status.",
+            "Unexpected digital record": "Verify authorization and origin against the traditional register.",
+            "Ownership mismatch": "Compare the recipient with authorized transfer instructions before approving reconciliation.",
+            "Quantity mismatch": "Compare quantities across systems and investigate the outstanding difference."
+        }
+        _expected_owner = "Record unavailable" if pd.isna(_case['expected_owner']) else _case['expected_owner']
+        _recorded_owner = "Record unavailable" if pd.isna(_case['recorded_owner']) else _case['recorded_owner']
+        recon_case_panel = mo.vstack([
+            mo.md(f"### {_case['transaction_id']} · {_case['asset']} · {_case['status']}"),
+            mo.hstack([
+                mo.vstack([mo.md("**Traditional register**"), mo.stat(value=str(_expected_owner), label="Expected recipient", bordered=True),
+                    mo.stat(value=units(_case['expected_quantity']), label="Expected units", bordered=True)]),
+                mo.vstack([mo.md("**Digital ledger**"), mo.stat(value=str(_recorded_owner), label="Recorded recipient", bordered=True),
+                    mo.stat(value=units(_case['recorded_quantity']), label="Recorded units", bordered=True)])
+            ], widths="equal"),
+            mo.stat(value=usd(_case['estimated_exception_value']), label="Estimated affected notional value", bordered=True),
+            mo.md("**Suggested investigation:** " + _actions.get(_case['status'], "Review both records.")),
+            mo.md("Rule-based suggestions, not actual institutional procedures. Affected value is not a loss. "
+                  "The prototype assumes unique transaction IDs, consistent asset IDs and one exception type per transaction.")
+        ], gap=2)
+    return recon_case_panel,
+
+
+@app.cell(hide_code=True)
+def _(duckdb):
+    # Experimental ML dataset: original 200-security selection and aggregation.
+    with duckdb.connect("data/settleiq.duckdb", read_only=True) as _con:
+        ml_periods = _con.execute("""
+        WITH selected_securities AS (
+            SELECT security_id
+            FROM settlement_failures
+            WHERE YEAR(settlement_date) = 2025
+            GROUP BY security_id
+            ORDER BY COUNT(*) DESC, security_id
+            LIMIT 200
+        ),
+
+        daily_data AS (
+            SELECT
+                security_id,
+                settlement_date,
+                SUM(quantity_fails) AS quantity,
+                SUM(estimated_exposure) AS exposure
+
+            FROM settlement_failures
+
+            WHERE security_id IN (
+                SELECT security_id
+                FROM selected_securities
+            )
+            AND estimated_exposure IS NOT NULL
+
+            GROUP BY security_id, settlement_date
+        )
+
+        SELECT
+            security_id,
+
+            YEAR(settlement_date) * 24
+            + (MONTH(settlement_date) - 1) * 2
+            + CASE
+                WHEN DAY(settlement_date) > 15
+                THEN 1 ELSE 0
+              END AS period_id,
+
+            AVG(exposure) AS average_exposure,
+            MAX(exposure) AS peak_exposure,
+            AVG(quantity) AS average_failed_quantity,
+            COUNT(*) AS reported_days
+
+        FROM daily_data
+
+        GROUP BY security_id, period_id
+
+        ORDER BY security_id, period_id
+    """).df()
+    return ml_periods,
+
+
+@app.cell(hide_code=True)
+def _(ml_periods):
+    # Copy the data instead of modifying the upstream DataFrame in place.
+    _labeled = ml_periods.sort_values(["security_id", "period_id"]).copy()
+    _labeled["next_exposure"] = _labeled.groupby("security_id")["average_exposure"].shift(-1)
+    _labeled["next_period"] = _labeled.groupby("security_id")["period_id"].shift(-1)
+    ml_dataset = _labeled[(_labeled["next_period"] == _labeled["period_id"] + 1) &
+                          (_labeled["average_exposure"] > 0)].copy()
+    ml_dataset["high_future_exposure"] = (ml_dataset["next_exposure"] >= 2 * ml_dataset["average_exposure"]).astype(int)
+    ml_features = ["average_exposure", "peak_exposure", "average_failed_quantity", "reported_days"]
+    _cutoff = 2026 * 24
+    ml_train = ml_dataset[ml_dataset["next_period"] < _cutoff].copy()
+    ml_test = ml_dataset[ml_dataset["period_id"] >= _cutoff].copy()
+    return ml_dataset, ml_features, ml_train, ml_test
+
+
+@app.cell(hide_code=True)
+def _(LogisticRegression, StandardScaler, make_pipeline, ml_features, ml_test, ml_train, np):
+    # Chronological holdout. Preprocessing is fitted only on training rows.
+    ml_model = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000, random_state=42))
+    ml_model.fit(np.log1p(ml_train[ml_features]), ml_train["high_future_exposure"])
+    ml_predictions = ml_model.predict(np.log1p(ml_test[ml_features]))
+    ml_probabilities = ml_model.predict_proba(np.log1p(ml_test[ml_features]))[:, 1]
+    return ml_model, ml_predictions, ml_probabilities
+
+
+@app.cell(hide_code=True)
+def _(accuracy_score, alt, average_precision_score, f1_score, metric_row, ml_dataset, ml_predictions, ml_probabilities, ml_test, ml_train, mo, pd, precision_score, recall_score, roc_auc_score, roc_curve):
+    _y = ml_test["high_future_exposure"]
+    _accuracy = accuracy_score(_y, ml_predictions)
+    _precision = precision_score(_y, ml_predictions, zero_division=0)
+    _recall = recall_score(_y, ml_predictions, zero_division=0)
+    _f1 = f1_score(_y, ml_predictions, zero_division=0)
+    _auc = roc_auc_score(_y, ml_probabilities)
+    _ap = average_precision_score(_y, ml_probabilities)
+    _baseline = (_y == ml_train["high_future_exposure"].mode().iloc[0]).mean()
+    _fpr, _tpr, _thresholds = roc_curve(_y, ml_probabilities)
+    _curve = pd.DataFrame({"fpr":_fpr, "tpr":_tpr})
+    _random = pd.DataFrame({"fpr":[0,1], "tpr":[0,1]})
+    _roc = (alt.Chart(_curve).mark_line(color="#2563eb", strokeWidth=3).encode(
+        x=alt.X("fpr:Q", title="False positive rate", scale=alt.Scale(domain=[0,1])),
+        y=alt.Y("tpr:Q", title="True positive rate", scale=alt.Scale(domain=[0,1]))) +
+        alt.Chart(_random).mark_line(color="#94a3b8", strokeDash=[5,5]).encode(x="fpr:Q", y="tpr:Q")
+    ).properties(width="container", height=260, title=f"ROC curve · AUC {_auc:.3f}")
+    ml_evaluation_panel = mo.vstack([
+        metric_row([("Test accuracy", f"{_accuracy:.1%}"), ("Majority baseline", f"{_baseline:.1%}"),
+                    ("ROC AUC", f"{_auc:.3f}"), ("Average precision", f"{_ap:.3f}")]),
+        metric_row([("Precision", f"{_precision:.1%}"), ("Recall", f"{_recall:.1%}"),
+                    ("F1", f"{_f1:.3f}"), ("No-skill average precision", f"{_y.mean():.3f}")]),
+        _roc,
+        mo.md(f"**Evaluation:** {len(ml_dataset):,} labeled security-period observations, "
+              f"{len(ml_train):,} training rows (2025), {len(ml_test):,} test rows (2026). "
+              "The target is a doubling of average priced daily outstanding FTD value in the next consecutive half-month. "
+              "Model evaluation is conditional on priced observations in both periods. "
+              "Low recall and modest discrimination limit use to experimental ranking, not automated decisions or live forecasts.")
+    ], gap=2)
+    return ml_evaluation_panel,
+
+
+@app.cell(hide_code=True)
+def _(duckdb, ml_features, ml_model, ml_periods, np):
+    _latest_period = ml_periods["period_id"].max()
+    _watch = ml_periods[(ml_periods["period_id"] == _latest_period) & (ml_periods["average_exposure"] > 0)].copy()
+    _watch["risk_score"] = ml_model.predict_proba(np.log1p(_watch[ml_features]))[:, 1]
+    with duckdb.connect("data/settleiq.duckdb", read_only=True) as _con:
+        _names = _con.execute("SELECT security_id, symbol, description FROM securities").df()
+    ml_ranked_watchlist = _watch.merge(_names, on="security_id", how="left").sort_values("risk_score", ascending=False)
+    return ml_ranked_watchlist,
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    ml_watch_limit = mo.ui.slider(start=5, stop=50, step=5, value=10,
+        label="Maximum results", show_value=True)
+    ml_materiality = mo.ui.dropdown(options={"Any positive value":0, "USD 10,000":10000,
+        "USD 100,000":100000, "USD 1 million":1000000, "USD 10 million":10000000},
+        value="USD 100,000", label="Minimum average exposure")
+    return ml_watch_limit, ml_materiality
+
+
+@app.cell(hide_code=True)
+def _(alt, ml_materiality, ml_ranked_watchlist, ml_watch_limit, mo):
+    # Filter on economic significance before ranking, not after taking the top N.
+    _eligible = ml_ranked_watchlist[ml_ranked_watchlist["average_exposure"] >= ml_materiality.value]
+    _display = _eligible.head(ml_watch_limit.value).copy()
+    _display["Model score (%)"] = (_display["risk_score"] * 100).round(1)
+    _display["Average value (USD)"] = _display["average_exposure"].round(2)
+    _display["Peak value (USD)"] = _display["peak_exposure"].round(2)
+    if _display.empty:
+        ml_watch_panel = mo.md("No securities match the materiality threshold. Try a lower value.")
+    else:
+        _chart = alt.Chart(_display.head(10)).mark_bar(color="#2563eb", cornerRadiusEnd=3).encode(
+            x=alt.X("Model score (%):Q", title="Experimental model score (%)", scale=alt.Scale(domain=[0,100])),
+            y=alt.Y("symbol:N", sort="-x", title=None),
+            tooltip=["symbol:N", "security_id:N", "Model score (%):Q", "Average value (USD):Q"]
+        ).properties(width="container", height=250)
+        ml_watch_panel = mo.vstack([
+            mo.md(f"**{len(_display)} shown · {len(_eligible)} eligible · {len(ml_ranked_watchlist)} scored**"),
+            _chart,
+            mo.ui.table(_display[["symbol", "security_id", "description", "Model score (%)",
+                                "Average value (USD)", "Peak value (USD)", "reported_days"]])
+        ], gap=2)
+    return ml_watch_panel,
+
+
+@app.cell(hide_code=True)
+def _(ai_form, ai_panel, daily_trend, ml_evaluation_panel, ml_materiality, ml_watch_limit, ml_watch_panel, mo, overview_panel, page, recon_case_panel, recon_filter, recon_selector, recon_summary, recon_table_panel, risk_panel, scanner_minimum, scanner_panel, ticker_search, verification_panel):
+    # Only the selected section is rendered. The navigation widget itself is separate,
+    # so changing a ticker or slider does not recreate the navigation control.
+    if page.value == "Overview":
+        _section = overview_panel
+    elif page.value == "Market Risk":
+        _section = mo.vstack([
+            mo.md("## Market Risk Scanner"),
+            mo.md(f"**As of {daily_trend.iloc[-1]['date']:%Y-%m-%d}.** Top 20 individual security IDs by latest estimated FTD value "
+                  "among those at least 1.25x their median over up to 20 previous priced days in a 90-day window (minimum five)."),
+            scanner_minimum, scanner_panel,
+            mo.md("## Security Risk Explorer"), ticker_search, risk_panel,
+            mo.accordion({"Data integrity · independent Python vs. SQL check":verification_panel})
+        ], gap=2)
+    elif page.value == "AI Analyst":
+        _section = mo.vstack([mo.md("## AI Risk Analyst"),
+            mo.md("Powered by the authorized DeepSeek model via OpenRouter. "
+                  "Answers use the latest 21 priced observations for the selected ticker, not live market data. "
+                  "Do not enter confidential information."), ai_form, ai_panel], gap=2)
+    elif page.value == "Reconciliation":
+        _section = mo.vstack([recon_summary, mo.md("### Operational exception queue"), recon_filter, recon_table_panel,
+            mo.md("### Exception investigator"), recon_selector, recon_case_panel], gap=2)
+    else:
+        _section = mo.vstack([mo.md("## Predictive Risk Intelligence"),
+            mo.md(f"**Historical snapshot through {daily_trend.iloc[-1]['date']:%Y-%m-%d}.** "
+                  "Rankings use the latest available half-month of priced data, which may be incomplete. "
+                  "Model scores are conditional, uncalibrated and not probabilities of individual settlement failures."),
+            mo.hstack([ml_materiality, ml_watch_limit], widths="equal", wrap=True), ml_watch_panel,
+            mo.accordion({"Model evaluation and methodology":ml_evaluation_panel})], gap=2)
+    mo.vstack([_section, mo.md("---\nSettleIQ · OIM6301 · Independent educational prototype · Historical SEC data and clearly labeled simulation")], gap=2)
     return
 
 
