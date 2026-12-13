@@ -26,35 +26,190 @@ def _():
     return mo, duckdb, alt, pd, np, os, requests, LogisticRegression, StandardScaler, make_pipeline, accuracy_score, precision_score, recall_score, f1_score, roc_auc_score, average_precision_score, roc_curve
 
 
+
 @app.cell(hide_code=True)
 def _(mo):
-    # A persistent navigation control stays visible as the content updates.
     page = mo.ui.radio(
-        options=["Overview", "Market Risk", "AI Analyst", "Reconciliation", "Predictive"],
-        value="Overview", inline=True, label=""
+        options=[
+            "Overview",
+            "Market Risk",
+            "AI Analyst",
+            "Reconciliation",
+            "Predictive"
+        ],
+        value="Overview",
+        inline=True,
+        label=""
     )
-    mo.vstack([
-        mo.Html("""
-        <div style="background:#0b192e;color:#f8fafc;border-radius:14px;padding:26px 30px;">
-          <div style="font-size:12px;letter-spacing:2px;color:#7dd3fc;font-weight:700;">SECURITIES OPERATIONS INTELLIGENCE</div>
-          <div style="font-size:38px;font-weight:750;line-height:1.3;">SettleIQ<span style="color:#38bdf8;">.</span></div>
-          <div style="font-size:15px;color:#cbd5e1;">Monitor settlement exposure. Investigate exceptions. Prioritize operational review.</div>
-          <div style="font-size:12px;color:#94a3b8;margin-top:14px;">INDEPENDENT EDUCATIONAL PROTOTYPE &nbsp; | &nbsp; SEC HISTORICAL DATA + SIMULATED DIGITAL SECURITIES</div>
-        </div>
-        """),
-        page
-    ], gap=1)
+
+    mo.vstack(
+        [
+            mo.Html("""
+            <style>
+                @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+                html, body, main {
+                    background: #EEF6FF !important;
+                    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+                    color: #0F172A !important;
+                }
+
+                h1, h2, h3, h4, h5, h6, p, div, span, label {
+                    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+                }
+
+                h2 {
+                    font-size: 34px !important;
+                    font-weight: 800 !important;
+                    letter-spacing: -0.02em;
+                    color: #0F172A !important;
+                }
+
+                h3 {
+                    font-size: 22px !important;
+                    font-weight: 700 !important;
+                    color: #0F172A !important;
+                }
+
+                .siq-header {
+                    background: linear-gradient(135deg, #08203E 0%, #123A6B 55%, #1D4E89 100%);
+                    color: white;
+                    border-radius: 20px;
+                    padding: 34px 36px;
+                    box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18);
+                    border: 1px solid rgba(255,255,255,0.08);
+                }
+
+                .siq-kicker {
+                    color: #93C5FD;
+                    font-size: 12px;
+                    letter-spacing: 2.6px;
+                    font-weight: 800;
+                    text-transform: uppercase;
+                    margin-bottom: 10px;
+                }
+
+                .siq-logo {
+                    font-size: 56px;
+                    font-weight: 800;
+                    line-height: 1;
+                    margin-bottom: 14px;
+                }
+
+                .siq-subtitle {
+                    color: #E2E8F0;
+                    font-size: 21px;
+                    font-weight: 500;
+                    margin-bottom: 20px;
+                }
+
+                .siq-footer {
+                    color: #BFDBFE;
+                    font-size: 12px;
+                    letter-spacing: 0.06em;
+                    font-weight: 600;
+                    text-transform: uppercase;
+                }
+
+                /* Make the radio navigation feel like professional buttons */
+                label:has(input[type="radio"]) {
+                    display: inline-flex !important;
+                    align-items: center !important;
+                    gap: 8px !important;
+                    padding: 10px 16px !important;
+                    border-radius: 999px !important;
+                    border: 1px solid #D6E4F5 !important;
+                    background: #FFFFFF !important;
+                    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+                    transition: all 0.2s ease;
+                    margin-right: 8px !important;
+                    cursor: pointer !important;
+                    font-weight: 600 !important;
+                    color: #334155 !important;
+                }
+
+                label:has(input[type="radio"]:checked) {
+                    background: linear-gradient(180deg, #2563EB, #1D4ED8) !important;
+                    color: white !important;
+                    border-color: #1D4ED8 !important;
+                    box-shadow: 0 8px 20px rgba(37, 99, 235, 0.25);
+                }
+
+                input[type="radio"] {
+                    accent-color: #2563EB !important;
+                }
+
+                .siq-section-card {
+                    background: rgba(255,255,255,0.78);
+                    border: 1px solid #DCEAF8;
+                    border-radius: 18px;
+                    padding: 20px 22px;
+                    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+                    backdrop-filter: blur(6px);
+                }
+            </style>
+
+            <div class="siq-header">
+                <div class="siq-kicker">Securities Operations Intelligence</div>
+                <div class="siq-logo">SettleIQ<span style="color:#38BDF8;">.</span></div>
+                <div class="siq-subtitle">
+                    Settlement intelligence. Operational risk. Digital securities.
+                </div>
+                <div class="siq-footer">
+                    SEC historical data &nbsp; | &nbsp; digital asset simulation &nbsp; | &nbsp; independent prototype
+                </div>
+            </div>
+            """),
+
+            page.style({
+                "background": "rgba(255,255,255,0.72)",
+                "padding": "18px 20px",
+                "border": "1px solid #DCEAF8",
+                "border-radius": "18px",
+                "box-shadow": "0 8px 22px rgba(15, 23, 42, 0.05)"
+            })
+        ],
+        gap=1.2
+    )
+
     return page,
 
 
 @app.cell(hide_code=True)
 def _(mo, pd):
     # Shared display helpers keep the presentation consistent.
+    
     def metric_row(items):
-        return mo.hstack([
-            mo.stat(value=str(value), label=label, bordered=True)
+        return mo.hstack(
+        [
+            mo.vstack(
+                [
+                    mo.md(
+                        f"<div style='font-size:12px; font-weight:700; "
+                        f"letter-spacing:0.06em; text-transform:uppercase; "
+                        f"color:#64748B;'>{label}</div>"
+                    ),
+                    mo.md(
+                        f"<div style='font-size:40px; font-weight:800; "
+                        f"color:#0F172A; line-height:1.1;'>{value}</div>"
+                    )
+                ],
+                gap=0.6
+            ).style({
+                "background": "linear-gradient(180deg, #FFFFFF 0%, #F8FBFF 100%)",
+                "border": "1px solid #DCEAF8",
+                "border-radius": "18px",
+                "padding": "22px",
+                "box-shadow": "0 8px 24px rgba(15, 23, 42, 0.05)",
+                "border-top": "4px solid #3B82F6"
+            })
             for label, value in items
-        ], widths="equal", gap=1, wrap=True)
+        ],
+        widths="equal",
+        gap=1,
+        wrap=True
+    )
+
 
 
     def usd(value):
@@ -110,13 +265,74 @@ def _(alt, daily_trend, latest_market, metric_row, mo, overview, usd):
     _daily = daily_trend.assign(exposure_billions=daily_trend["daily_exposure"] / 1e9)
     _top = latest_market.assign(exposure_millions=latest_market["exposure"] / 1e6)
 
-    _market_chart = alt.Chart(_daily).mark_line(color="#2563eb").encode(
-        x=alt.X("date:T", title="Settlement date", axis=alt.Axis(format="%b %Y")),
-        y=alt.Y("exposure_billions:Q", title="Estimated FTD value (USD billions)"),
-        tooltip=[alt.Tooltip("date:T", title="Date", format="%Y-%m-%d"),
-                 alt.Tooltip("exposure_billions:Q", title="USD billions", format=",.2f"),
-                 alt.Tooltip("failure_records:Q", title="Records", format=",")]
-    ).properties(width="container", height=310).interactive()
+    
+    # Historical market trend
+    _market_line = alt.Chart(_daily).mark_line(
+        color="#2563EB",
+        strokeWidth=2
+    ).encode(
+        x=alt.X(
+            "date:T",
+            title="Settlement date",
+            axis=alt.Axis(format="%b %Y")
+        ),
+        y=alt.Y(
+            "exposure_billions:Q",
+            title="Estimated FTD value (USD billions)"
+        ),
+        tooltip=[
+            alt.Tooltip("date:T", title="Date", format="%Y-%m-%d"),
+            alt.Tooltip("exposure_billions:Q", title="USD billions", format=",.2f"),
+            alt.Tooltip("failure_records:Q", title="Records", format=",")
+        ]
+    )
+
+    # Identify the June 29 settlement anomaly
+    _peak_data = _daily[
+        _daily["date"].dt.strftime("%Y-%m-%d") == "2026-06-29"
+    ].copy()
+
+    _peak_data["annotation"] = _peak_data[
+        "exposure_billions"
+    ].apply(lambda value: f"June 29, 2026 | USD {value:,.2f}B")
+
+    # Highlight the exceptional observation
+    _peak_point = alt.Chart(_peak_data).mark_circle(
+        color="#DC2626",
+        size=150,
+        opacity=1
+    ).encode(
+        x="date:T",
+        y="exposure_billions:Q",
+        tooltip=[
+            alt.Tooltip("date:T", format="%Y-%m-%d"),
+            alt.Tooltip("exposure_billions:Q", format=",.2f"),
+            alt.Tooltip("failure_records:Q", format=",")
+        ]
+    )
+
+    # Add a permanent annotation
+    _peak_label = alt.Chart(_peak_data).mark_text(
+        align="right",
+        baseline="top",
+        dx=-14,
+        dy=8,
+        fontSize=13,
+        fontWeight="bold",
+        color="#B91C1C"
+    ).encode(
+        x="date:T",
+        y="exposure_billions:Q",
+        text="annotation:N"
+    )
+
+    _market_chart = (
+        _market_line + _peak_point + _peak_label
+    ).properties(
+        width="container",
+        height=350
+    ).interactive()
+
 
     _top_chart = alt.Chart(_top).mark_bar(color="#0d9488", cornerRadiusEnd=3).encode(
         x=alt.X("exposure_millions:Q", title="Estimated FTD value (USD millions)"),
@@ -136,6 +352,44 @@ def _(alt, daily_trend, latest_market, metric_row, mo, overview, usd):
             ("Latest day records", f"{_latest['failure_records']:,.0f}")
         ]),
         mo.md("### Historical market trend"), _market_chart,
+
+        mo.vstack([
+            mo.md("**MARKET EVENT SPOTLIGHT · JUNE 29, 2026**"),
+
+            mo.md(
+                "SettleIQ identified an exceptional spike in "
+                "estimated outstanding FTD value, reaching "
+                "approximately USD 435.23 billion."
+            ),
+
+            mo.md(
+                "The anomaly coincided with a documented "
+                "DTCC settlement disruption. Reported daily "
+                "FTD value declined to USD 16.41 billion "
+                "the following day."
+            ),
+
+            mo.md(
+                "**Interpretation:** The timing warrants "
+                "further operational investigation, but does "
+                "not establish the cause of every reported fail. "
+                "Estimated FTD values do not represent actual losses."
+            ),
+
+            mo.md(
+                "[Source: Bloomberg, June 30, 2026]"
+                "(https://news.bloomberglaw.com/securities-law/"
+                "erroneous-trades-force-dtcc-to-take-a-rare-double-settlement-day)"
+            )
+
+        ], gap=1).style({
+            "background": "#EFF6FF",
+            "border": "1px solid #BFDBFE",
+            "border-left": "4px solid #2563EB",
+            "border-radius": "12px",
+            "padding": "20px"
+        }),
+
         mo.md("### Largest reported exposures on the latest date"), _top_chart,
         mo.md(f"**Coverage:** {_overview['first_date']:%Y-%m-%d} to {_overview['last_date']:%Y-%m-%d}. "
               "Estimated value equals outstanding failed quantity multiplied by the SEC-reported reference price. "
@@ -797,11 +1051,55 @@ def _(ai_form, ai_panel, daily_trend, ml_evaluation_panel, ml_materiality, ml_wa
             mo.md("## Security Risk Explorer"), ticker_search, risk_panel,
             mo.accordion({"Data integrity · independent Python vs. SQL check":verification_panel})
         ], gap=2)
+
     elif page.value == "AI Analyst":
-        _section = mo.vstack([mo.md("## AI Risk Analyst"),
-            mo.md("Powered by the authorized DeepSeek model via OpenRouter. "
-                  "Answers use the latest 21 priced observations for the selected ticker, not live market data. "
-                  "Do not enter confidential information."), ai_form, ai_panel], gap=2)
+        _section = mo.vstack([
+
+            mo.md("## AI Risk Analyst"),
+
+            mo.md(
+                "Generate an intelligence report grounded "
+                "in historical SEC settlement data."
+            ),
+
+            mo.md(
+                "**DeepSeek via OpenRouter** | "
+                "Latest 21 priced observations | "
+                "Do not enter confidential information."
+            ),
+
+            ai_form.style({
+                "background": "#FFFFFF",
+                "padding": "20px",
+                "border": "1px solid #E2E8F0",
+                "border-radius": "12px"
+            }),
+
+            mo.vstack([
+
+                mo.Html("""
+                <div style="
+                    color:#2563EB;
+                    font-size:11px;
+                    font-weight:700;
+                    letter-spacing:2px;
+                ">
+                    SETTLEIQ INTELLIGENCE REPORT
+                </div>
+                """),
+
+                ai_panel
+
+            ], gap=2).style({
+                "background": "#FFFFFF",
+                "padding": "28px",
+                "border": "1px solid #E2E8F0",
+                "border-radius": "12px",
+                "box-shadow": "0 2px 8px rgba(15,23,42,0.05)"
+            })
+
+        ], gap=2)
+
     elif page.value == "Reconciliation":
         _section = mo.vstack([recon_summary, mo.md("### Operational exception queue"), recon_filter, recon_table_panel,
             mo.md("### Exception investigator"), recon_selector, recon_case_panel], gap=2)
@@ -812,7 +1110,27 @@ def _(ai_form, ai_panel, daily_trend, ml_evaluation_panel, ml_materiality, ml_wa
                   "Model scores are conditional, uncalibrated and not probabilities of individual settlement failures."),
             mo.hstack([ml_materiality, ml_watch_limit], widths="equal", wrap=True), ml_watch_panel,
             mo.accordion({"Model evaluation and methodology":ml_evaluation_panel})], gap=2)
-    mo.vstack([_section, mo.md("---\nSettleIQ · OIM6301 · Independent educational prototype · Historical SEC data and clearly labeled simulation")], gap=2)
+
+    mo.vstack([
+        _section.style({
+            "background": "#F5F9FF",
+            "padding": "28px",
+            "border": "1px solid #DCEAF8",
+            "border-radius": "20px",
+            "box-shadow": "0 10px 28px rgba(15,23,42,0.05)"
+        }),
+
+        mo.md(
+            "SettleIQ · OIM6301 · Independent educational prototype"
+            " · Historical SEC data and clearly labeled simulation"
+        ).style({
+            "color": "#64748B",
+            "font-size": "12px",
+            "text-align": "center",
+            "padding": "15px"
+        })
+
+    ], gap=1)
     return
 
 
