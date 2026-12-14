@@ -822,7 +822,7 @@ def _(alt, metric_row, mo, reconciliation_results, usd):
     ).properties(width="container", height=190)
     recon_summary = mo.vstack([
         mo.md("## Digital Asset Reconciliation Lab"),
-        mo.md("**SIMULATED DATA ONLY.** Fictional assets and institutions; no KALYP records or actual blockchain transactions."),
+        mo.md("**SIMULATED DATA ONLY.** Fictional assets and institutions"),
         metric_row([("Expected transfers", f"{_expected:,}"), ("Matched expected transfers", f"{_rate:.1%}"),
                     ("Operational exceptions", f"{_exceptions:,}"), ("Affected notional value", usd(_total_value))]),
         mo.md("### Exception distribution"), _chart,
