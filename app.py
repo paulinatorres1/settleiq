@@ -622,7 +622,14 @@ def _(duckdb, mo, risk_history, ticker_search, usd):
 
 @app.cell(hide_code=True)
 def _(mo):
+    
     ai_form = mo.md("""
+    **Analysis scope**
+
+    The AI Analyst investigates one security at a time
+    using historical SEC settlement data. For cross-security
+    risk rankings, visit the Market Risk section.
+
     **Ticker**
 
     {ticker}
@@ -632,8 +639,14 @@ def _(mo):
     {question}
     """).batch(
         ticker=mo.ui.text(value="AAPL"),
-        question=mo.ui.text_area(value="Why should this security be investigated?", full_width=True)
-    ).form(submit_button_label="Generate Intelligence Report")
+        question=mo.ui.text_area(
+            value="Why should this security be investigated?",
+            full_width=True
+        )
+    ).form(
+        submit_button_label="Generate Intelligence Report"
+    )
+
     return ai_form,
 
 
@@ -840,7 +853,26 @@ def _(mo, recon_filter, reconciliation_results):
         _filtered = reconciliation_results[reconciliation_results["status"] != "Matched"].copy()
     else:
         _filtered = reconciliation_results[reconciliation_results["status"] == recon_filter.value].copy()
-    recon_table_panel = mo.vstack([mo.md(f"**{len(_filtered)} transactions**"), mo.ui.table(_filtered)])
+
+    # Improve missing-data labels based on user feedback
+    _display = _filtered.copy()
+
+    for _column in [
+        "expected_owner",
+        "recorded_owner",
+        "expected_quantity",
+        "recorded_quantity"
+    ]:
+        _display[_column] = (
+            _display[_column]
+            .astype("string")
+            .fillna("No record")
+        )
+
+    recon_table_panel = mo.vstack([
+        mo.md(f"**{len(_filtered)} transactions**"),
+        mo.ui.table(_display)
+    ])
     return recon_table_panel,
 
 
