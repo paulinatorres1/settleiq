@@ -79,7 +79,7 @@ SettleIQ is an independent educational prototype and is not affiliated with or e
 6. Create a simulated tokenized securities reconciliation module.
 7. Deploy the application using Render.
 
-###. **Outside-course user testing (plan update):** I selected Alexandro Shelton, a former finance tutor of mine at Louisiana State University (LSU), to evaluate SettleIQ. His finance background makes him a relevant representative of the platform's intended audience. The objective of his testing was to assess the platform's usability, financial relevance, clarity of AI-generated insights, and effectiveness in investigating settlement and reconciliation exceptions.
+ **Outside-course user testing (plan update):** I selected Alexandro Shelton, a former finance tutor of mine at Louisiana State University (LSU), to evaluate SettleIQ. His finance background makes him a relevant representative of the platform's intended audience. The objective of his testing was to assess the platform's usability, financial relevance, clarity of AI-generated insights, and effectiveness in investigating settlement and reconciliation exceptions.
 
 
 ## How to use it
