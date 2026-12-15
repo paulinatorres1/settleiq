@@ -79,6 +79,8 @@ SettleIQ is an independent educational prototype and is not affiliated with or e
 6. Create a simulated tokenized securities reconciliation module.
 7. Deploy the application using Render.
 
+###. **Outside-course user testing (plan update):** I selected Alexandro Shelton, a former finance tutor of mine at Louisiana State University (LSU), to evaluate SettleIQ. His finance background makes him a relevant representative of the platform's intended audience. The objective of his testing was to assess the platform's usability, financial relevance, clarity of AI-generated insights, and effectiveness in investigating settlement and reconciliation exceptions.
+
 
 ## How to use it
 
@@ -145,6 +147,8 @@ I independently recalculated the latest estimated FTD value for AAPL on November
 The check is executable in the [verification cell in app.py](https://github.com/paulinatorres1/settleiq/blob/2572233/app.py#:~:text=REQUIRED%20VERIFICATION) (search for `REQUIRED VERIFICATION`). In the live application, choose Market Risk, enter AAPL in the Security Risk Explorer, and expand **Data integrity · independent Python vs. SQL check**. This check verifies the arithmetic and matching logic, not the accuracy of every SEC source record.
 
 I also checked the historical market outlier on June 29, 2026 by querying the surrounding reporting dates. The estimated daily value was USD 4.04 billion on June 26, USD 435.23 billion on June 29, and USD 16.41 billion on June 30. I retained the source observations and added a chart annotation with external context, without treating the value as a realized loss or claiming a proven cause for every fail.
+
+I also verified the integrity of the SQL join between the settlement_failures and securities tables. Before the join, the settlement_failures table contained 2,558,631 records. After joining both tables using security_id, the query returned exactly 2,558,631 records, with a difference of zero. This confirms that the join preserves the total record count without a net increase or decrease in observations.
 
 ## Your SQL join and your AI step
 
