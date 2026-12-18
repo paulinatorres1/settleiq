@@ -86,7 +86,7 @@ SettleIQ is an independent educational prototype and is not affiliated with or e
 
 **Live product:** [SettleIQ on Render](https://settleiq-esxa.onrender.com)
 
-**Walkthrough video:** [Add WebEx recording link after recording]
+**Walkthrough video:** https://babson.webex.com/babson/ldr.php?RCID=9cb714621348eadf537c59d01244a0a4
 
 SettleIQ is designed for financial operations and risk analysts who want to investigate unusual securities settlement activity. Use Market Risk to screen securities by estimated outstanding fails-to-deliver (FTD) value, enter a ticker to explore its history, and ask the AI Analyst for an evidence-based investigation report. Reconciliation lets users explore simulated digital securities exceptions, while Predictive ranks securities using an experimental model and a minimum exposure filter.
 
